@@ -1,19 +1,22 @@
 <!doctype html>
-<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<html lang=en><meta charset=utf-8>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; style-src 'sha256-n/lkjsvkH4w09i0Dj5wKnxlVFoXJyJ2LB9NggmBbJp0='; script-src 'sha256-b72OBESPn1bnVO4KFXB/lll5QD9dpRgItoF5CZdnI6o=';">
+<meta name="referrer" content="no-referrer"><meta name=viewport content="width=device-width,initial-scale=1">
 <title>ROSE · Vocabulary audit</title>
 <style>
 *{box-sizing:border-box}body{--a:#6542b3;margin:auto;padding:0 5% 40px;max-width:1050px;background:#f4f6f9;color:#182339;font:16px/1.55 system-ui}
 header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between;padding:22px 0;border-bottom:1px solid #d8dfe9}header strong{font-size:21px}strong:before{content:"";display:inline-block;width:17px;height:17px;background:var(--a);border-radius:50% 2px;margin-right:10px}
 h1{font-size:clamp(32px,6vw,56px);line-height:1.1;letter-spacing:-.045em;margin:44px 0 12px}p{color:#506079;margin:8px 0 24px}small,b,a{color:var(--a)}small,b{font:600 13px/1.6 monospace;letter-spacing:.05em}section,details{background:white;border:1px solid #dce2ec;border-radius:18px;padding:clamp(16px,4vw,32px);margin:16px 0}button,select,input,textarea{color:inherit;background:white;border:1px solid #b7c2d2;font:inherit;padding:11px 14px;border-radius:10px;max-width:100%}button,summary,select{cursor:pointer}button:first-child,button[aria-pressed=true]{background:var(--a);color:white}button[aria-pressed=false]{background:white;color:inherit}button:hover,summary:hover{box-shadow:0 0 0 2px var(--a)}textarea{width:100%;margin:10px 0;display:block}label{display:block;font-weight:600}select,input{flex:1;min-width:min(220px,100%)}h2{margin:10px 0;font-size:23px}summary{font-weight:650}details{padding:16px 20px;margin:8px 0}summary small{float:right}footer{font-size:14px;color:#52627b}output{display:block;white-space:pre-line;margin-top:18px}progress{accent-color:var(--a);width:100%}[hidden]{display:none}
+.root{flex:1;min-width:78px;background:#f2edff;padding:10px;border-radius:10px;text-align:center;margin-top:10px}
 </style>
-<header><strong>ROSE</strong><small>DEV / INTERACTIVE DEMO</small></header>
+<header><strong>ROSE</strong><small><a href="../">Home</a></small></header>
 <main><h1>Vocabulary audit</h1><p>Compare a teaching sequence with an edited candidate. The eight reference roots are a sample. The initial errors are deliberate.</p>
 <section><b>REFERENCE / U8</b><div class=row id=roots></div></section>
 <section><label for=edit>Candidate sequence</label>Use one ID, root and stage per line.
 <textarea id=edit rows=8 spellcheck=false></textarea>
 <div class=row><button id=check>Run audit</button><button id=copy>Use reference</button><button id=reset>Load example</button></div>
 <output id=result></output></section></main>
-<footer>Offline demo · No data sent<a href="https://github.com/jonesydotexe/rose/tree/dev">View dev on GitHub ↗</a></footer>
+<footer>Demo inputs stay in this tab<a href="https://github.com/jonesydotexe/rose/tree/dev">View dev on GitHub ↗</a></footer>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -22,7 +25,7 @@ const data=["be", "not", "to", "or", "i", "you", "it", "is"];
 const ref=data.map((word,i)=>['00'+(i+1),word,'U'+2**Math.ceil(Math.log2(i+1))]);
 for(const [id,w,s] of ref){
  const el=document.createElement('div');
- el.style='flex:1;min-width:78px;background:#f2edff;padding:10px;border-radius:10px;text-align:center;margin-top:10px';
+ el.className='root';
  el.innerHTML='<small>'+id+'</small><h2>'+w+'</h2>'+s;
  $('roots').append(el);
 }
