@@ -16,3 +16,4 @@ jobs:
       - name: Offline lexical service
         shell: bash
         run: python3 -B tools/service_fixture.py | node tools/test_service.mjs
+      - run: node tools/test_analyser.mjs

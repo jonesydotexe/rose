@@ -45,3 +45,14 @@ assert.throws(()=>service.bindMatrix(taxonomy,{unknown:[]}));
 taxonomy.domains[4].categories[4].operations[4]='op000';
 assert.throws(()=>service.bindMatrix(taxonomy));
 console.log('Offline service and 125 routes passed');
+const native = createService(doc,csv).forThink([{id:'work',word:'work'}]);
+const analysed = native.analyse('I work');
+assert.deepEqual(analysed.map(t=>t.class),['Z','V']);
+assert.equal(analysed[1].extensions[0].id,'think:work');
+assert.deepEqual(analysed[1].roots,native.canonical.lookup('work'));
+for (const root of native.search()) {
+  const [t] = native.analyse(root.word);
+  assert.ok(t.candidates.length);
+  if (t.candidates.length > 1) assert.equal(t.status,'ambiguous');
+}
+assert.equal(native.analyse('unlistedword')[0].status,'unknown');

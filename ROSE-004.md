@@ -16,7 +16,7 @@ const tokens = think.analyse('I work')
 const route = service.bindMatrix(taxonomy, packs)
 ```
 
-Use the existing Think classify function for token analysis. Without it
+ROSE-005 supplies the default classifier. Pass Think classify to override it. With explicit null,
 analyse throws and lookup still works. The service appends roots and
 extension matches without altering the classifier's decisions.
 The candidate index retains Think's byRank, byId, lookup, acquisition,

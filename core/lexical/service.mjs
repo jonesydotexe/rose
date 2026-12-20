@@ -1,3 +1,5 @@
+import {teachingClasses} from './teaching-classes.mjs';
+import {classify as nativeClassify} from "./analyser.mjs";
 // Input boundary: a trusted, registry.validate-approved JSON snapshot and frozen CSV.
 const check = (ok, why) => { if (!ok) throw new Error(why); };
 const token = s => typeof s === 'string' && /^[a-z][a-z0-9_-]*$/.test(s);
@@ -38,7 +40,7 @@ function index(entries, operators = [], provenance = null) {
   });
 }
 
-export function createService(snapshot, csv, {classify=null}={}) {
+export function createService(snapshot, csv, {classify=nativeClassify}={}) {
   const doc = structuredClone(snapshot);
   check(doc.schema === 'rose-registry/1' && doc.data.schema === 'rose-002/1',
     'Unsupported registry');
@@ -99,7 +101,10 @@ export function createService(snapshot, csv, {classify=null}={}) {
     }
     function analyse(text) {
       check(typeof classify === 'function', 'Classifier required');
-      return classify(text).map(item => ({...item,roots:canonical.lookup(item.word),
+      const tokens = classify === nativeClassify
+        ? classify(text, word => teachingClasses(canonical.lookup(word)[0]?.id))
+        : classify(text);
+      return tokens.map(item => ({...item,roots:canonical.lookup(item.word),
         extensions:local.lookup(item.word)}));
     }
     return freeze({scope,canonical,candidate,ucf12,extensions:local,search,analyse});
