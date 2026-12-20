@@ -1,0 +1,150 @@
+{
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "rose-registry/1"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 531
+    },
+    "baseline": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "retired": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^UCF-[A-Za-z0-9-]+$"
+      }
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "rose-002/1"
+        },
+        "records": {
+          "type": "array",
+          "minItems": 1042,
+          "maxItems": 1042,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(RV-[0-9]{3}|UCF-[A-Za-z0-9-]+)$"
+              },
+              "teaching_rank": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 512
+              },
+              "teaching_stage": {
+                "enum": [
+                  null,
+                  1,
+                  2,
+                  4,
+                  8,
+                  16,
+                  32,
+                  64,
+                  128,
+                  256,
+                  512
+                ]
+              },
+              "ucf12_rank": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 796
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "word": {
+                    "type": "string",
+                    "pattern": "^[a-z]+$"
+                  },
+                  "rank": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1042
+                  },
+                  "stage": {
+                    "enum": [
+                      64,
+                      128,
+                      256,
+                      512,
+                      1024,
+                      2048
+                    ]
+                  },
+                  "canonical_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "original_stage": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 512
+                  }
+                },
+                "required": [
+                  "word",
+                  "rank",
+                  "stage",
+                  "canonical_id",
+                  "original_stage"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "id",
+              "teaching_rank",
+              "teaching_stage",
+              "ucf12_rank",
+              "source"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "metadata": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema",
+        "records",
+        "metadata"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "revision",
+    "baseline",
+    "retired",
+    "data"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
