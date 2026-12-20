@@ -25,6 +25,9 @@ jobs:
           source "$RUNNER_TEMP/preview-env/bin/activate"
           pip install --only-binary=:all: --require-hashes -r tools/browser.lock
           playwright install --with-deps chromium webkit
+      - name: Check vocabulary highlighting in Chromium and WebKit
+        run: |
+          "$RUNNER_TEMP/preview-env/bin/python" tools/check_highlight.py
       - name: Stage both allowlisted routes
         run: |
           test ! -L demo && test ! -e _preview && test ! -L _preview
@@ -244,4 +247,3 @@ jobs:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: demo-pages-preview
-

@@ -120,12 +120,16 @@ function context(w, left, right) {
 
 const pattern = /\p{L}[\p{L}\p{M}]*(?:['’]\p{L}[\p{L}\p{M}]*)*|\p{N}+|[^\s]/gu;
 
-export function classify(text, resolve = () => []) {
+export function tokenize(text) {
   if (typeof text !== 'string') throw new TypeError('Expected text');
-  const tokens = Array.from(text.matchAll(pattern), m => ({
+  return Array.from(text.matchAll(pattern), m => ({
     word:m[0], offset:m.index, end:m.index+m[0].length,
     key:m[0].normalize('NFC').toLowerCase()
   }));
+}
+
+export function classify(text, resolve = () => []) {
+  const tokens = tokenize(text);
   function neighbour(a,b) {
     return a && b && !/[\r\n\u2028\u2029]/u.test(text.slice(a.end,b.offset));
   }

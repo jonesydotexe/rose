@@ -1,3 +1,4 @@
+import {checkVocabulary, ceilings} from './constraints.mjs';
 import {teachingClasses} from './teaching-classes.mjs';
 import {classify as nativeClassify} from "./analyser.mjs";
 // Input boundary: a trusted, registry.validate-approved JSON snapshot and frozen CSV.
@@ -94,7 +95,7 @@ export function createService(snapshot, csv, {classify=nativeClassify}={}) {
       return {id:scope+':'+id,extension_id:scope+':'+id,word,rank:i+1,stage:1,source};
     }));
     function search(prefix='', {stage=512, includeExtensions=false}={}) {
-      check(Number.isInteger(stage) && stage >= 1 && stage <= 512 && stage === level(stage),
+      check(ceilings.includes(stage),
         'Unknown teaching stage');
       const result = canonical.search(prefix,{stage,limit:512});
       return includeExtensions ? result.concat(local.search(prefix,{limit:local.size})) : result;
@@ -107,7 +108,10 @@ export function createService(snapshot, csv, {classify=nativeClassify}={}) {
       return tokens.map(item => ({...item,roots:canonical.lookup(item.word),
         extensions:local.lookup(item.word)}));
     }
-    return freeze({scope,canonical,candidate,ucf12,extensions:local,search,analyse});
+    const constrain = (text, ceiling) =>
+      checkVocabulary(text, ceiling, canonical, candidate, local);
+    return freeze({scope,canonical,candidate,ucf12,extensions:local,search,analyse,
+      ceilings,constrain});
   }
 
   function bindMatrix(taxonomy, packs={}) {
