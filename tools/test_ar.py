@@ -1,4 +1,4 @@
-"""Offline browser checks for ROSE-AR-001 and 002. Run from repository root."""
+"""Offline browser checks for ROSE-AR-001 through 003. Run from repository root."""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -41,6 +41,55 @@ with sync_playwright() as pw:
             assert page.evaluate("window.mode") == "all"
             get("#print").tap()
             assert page.evaluate("window.mode") == ""
+            assert not errors, errors
+            page.goto(Path("ROSE-AR-003.html").resolve().as_uri())
+            assert page.evaluate(fits)
+            assert page.evaluate("entries.map(e=>e.word)") == [
+                "أَنَا","أَنْتَ","أَنْتِ","هُوَ","هِيَ","كَتَبَ","قَرَأَ","كِتَاب"]
+            assert page.evaluate("forms.map(f=>f.word)") == (
+                "أَكْتُبُ تَكْتُبُ تَكْتُبِينَ يَكْتُبُ تَكْتُبُ "
+                "كَتَبْتُ كَتَبْتَ كَتَبْتِ كَتَبَ كَتَبَتْ "
+                "أَقْرَأُ تَقْرَأُ تَقْرَئِينَ يَقْرَأُ تَقْرَأُ "
+                "قَرَأْتُ قَرَأْتَ قَرَأْتِ قَرَأَ قَرَأَتْ").split()
+            assert page.evaluate("""() => {
+              const ids = rows => rows.map(x=>x.id).join(',')
+              return ids(family('ك ت ب'))==='AR-L006,AR-L008'
+                && ids(family('ق ر ء'))==='AR-L007'
+                && ids(lookup('أنت','bare'))==='AR-L002,AR-L003'
+                && ids(lookup('أَنْتِ'))==='AR-L003'
+                && ids(lookup('أنتَ','guided'))==='AR-L002'
+                && !lookup('انت','bare').length && !lookup('أنتُ','guided').length
+                && analyse('تَكْتُبُ').matches.length===2
+                && analyse('تَكْتُبُ','AR-L002').matches[0].person===2
+                && analyse('تَكْتُبُ','AR-L005').matches[0].person===3
+                && analyse('تَكْتُبُ','AR-L003').conflict
+                && analyse('تَكْتُبِينَ','AR-L003').matches.length===1
+                && analyse('تقرأ',null,'bare').matches.length===2
+            }"""
+            )
+            tabs = get('nav button')
+            tabs.nth(1).tap()
+            assert get('#words .entry').count() == 8 and page.evaluate(fits)
+            tabs.nth(3).tap()
+            assert get('.family').count() == 2 and page.evaluate(fits)
+            get('[data-id="AR-L007"]').tap()
+            assert 'تَقْرَئِينَ' in get('#forms').inner_text()
+            get('#tense').select_option('past')
+            assert 'قَرَأْتِ' in get('#forms').inner_text()
+            get('#verb').select_option('AR-L006')
+            assert 'كَتَبْتُ' in get('#forms').inner_text() and page.evaluate(fits)
+            tabs.first.tap()
+            for n in range(16):
+                assert page.evaluate("new Set(deck[index].choices).size") == 4
+                correct = page.evaluate("deck[index].choices.indexOf(deck[index].key)")
+                get('#answers button').nth(correct if n else (correct+1)%4).tap()
+                assert get('#answers button:disabled').count() == 4
+                assert get('#answers .good').count() == 1 and page.evaluate(fits)
+                assert page.evaluate("points") == n
+                get('#advance').tap()
+            assert '15 of 16' in get('#task').inner_text()
+            get('#reset').tap()
+            assert get('progress').evaluate('el=>el.value') == 0
             assert not errors, errors
             print(name, width, height, "passed", flush=True)
             page.close()

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROSE · Arabic U8</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:740px;padding:18px 14px 40px;background:#f6f3eb;color:#163c37;font:16px/1.5 system-ui}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{font-size:13px;letter-spacing:2px;font-weight:bold}h1{font:32px Georgia;margin:16px 0}
+button,select{font:inherit;min-height:46px;color:inherit;border:1px solid #bdcdc5;border-radius:12px;background:#fff;padding:8px;cursor:pointer}
+nav button{flex:1;font-size:14px;padding:5px 2px}button[aria-pressed=true],.primary{background:#12564b;color:white}
+section{background:#fff;padding:18px;border-radius:18px;margin-top:16px}
+h2{font:24px Georgia;margin:0 0 12px}p{margin:10px 0}
+bdi{font:32px/1.65 'Noto Naskh Arabic','Geeza Pro',serif;display:inline-block}
+#prompt{font-size:clamp(36px,10vw,54px);display:block;text-align:center;margin:14px auto}
+#answers,.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#answers button{min-height:70px}
+button:disabled{cursor:default;opacity:1}
+.good{background:#d8efe1;border-color:#148359}.bad{background:#fbe1d6;border-color:#bc5424}
+#feedback{font-weight:600}#advance{width:100%}
+small,.sub{color:#48655f;font-size:14px}progress{width:100%;accent-color:#12564b}
+.entry{border-top:1px solid #dce4df;padding:10px 0}
+.entry bdi{min-width:35%;text-align:right}
+select{max-width:49%;flex:1}
+.family{background:#f4f6ef;border-radius:12px;padding:12px;margin:12px 0}
+@media(max-width:370px){section{padding:12px}nav button{font-size:13px}body{padding:12px 9px}bdi{font-size:28px}}
+</style>
+<header>ROSE / AR <span>U8 · MSA</span></header>
+<h1>Read &amp; write</h1>
+<nav aria-label="Study mode">
+<button aria-pressed="true">Practice</button><button aria-pressed="false">Words</button>
+<button aria-pressed="false">Verbs</button><button aria-pressed="false">Roots</button>
+</nav>
+<main>
+<section>
+<div class="row"><strong id="score"></strong><button id="reset">Restart</button></div>
+<progress max="16" value="0" aria-label="Questions answered"></progress>
+<div id="task"></div><div id="answers"></div>
+<p role="status" id="feedback"></p>
+<button class="primary" id="advance" hidden>Next question</button>
+</section>
+<section hidden><h2>Eight headwords</h2>Verb entries show the masculine “he” form in the past. Their English gloss gives the action.<div id="words"></div></section>
+<section hidden>
+<h2>Change the subject</h2>
+<div class="row"><select aria-label="Verb" id="verb"><option value="AR-L006">Write</option><option value="AR-L007">Read</option></select>
+<select aria-label="Tense" id="tense"><option value="present">Present</option><option value="past">Past</option></select></div>
+<div id="forms"></div><p id="hint"></p>
+</section>
+<section hidden><h2>Root families</h2>Letters are shown in Arabic reading order, from right to left. Related words can have different meanings.<div id="roots"></div>
+<p>Hamza is the last radical of “read”. Its seat changes in <bdi lang="ar" dir="rtl">تَقْرَئِينَ</bdi>.</p>
+<p>The five pronouns have no root assignment in this lesson.</p></section>
+</main>
+<script>
+'use strict'
+const $ = s => document.querySelector(s)
+const ar = text => '<bdi lang="ar" dir="rtl">'+text+'</bdi>'
+const entries = [
+ ['أَنَا','I','anā'],['أَنْتَ','you (m.)','anta'],['أَنْتِ','you (f.)','anti'],
+ ['هُوَ','he','huwa'],['هِيَ','she','hiya'],['كَتَبَ','write','kataba','ك ت ب'],
+ ['قَرَأَ','read','qaraʾa','ق ر ء'],['كِتَاب','book','kitāb','ك ت ب']
+].map(([word,gloss,latin,root=null],i)=>({
+ id:'AR-L00'+(i+1),rank:i+1,word,gloss,latin,root,pos:i<5?'pronoun':i<7?'verb':'noun'
+}))
+const subjects=entries.slice(0,5)
+const verbs=entries.filter(e=>e.pos==='verb')
+const paradigms={
+ 'AR-L006':{present:['أَكْتُبُ','تَكْتُبُ','تَكْتُبِينَ','يَكْتُبُ','تَكْتُبُ'],
+            past:['كَتَبْتُ','كَتَبْتَ','كَتَبْتِ','كَتَبَ','كَتَبَتْ']},
+ 'AR-L007':{present:['أَقْرَأُ','تَقْرَأُ','تَقْرَئِينَ','يَقْرَأُ','تَقْرَأُ'],
+            past:['قَرَأْتُ','قَرَأْتَ','قَرَأْتِ','قَرَأَ','قَرَأَتْ']}
+}
+function conjugate(id,subject,tense){
+ const i=subjects.findIndex(s=>s.id===subject)
+ if(i<0 || !verbs.some(v=>v.id===id) || !['present','past'].includes(tense))
+   throw new RangeError('Outside the U8 paradigm')
+ return paradigms[id][tense][i]
+}
+const forms=verbs.flatMap(v=>['present','past'].flatMap(tense=>subjects.map((s,i)=>({
+ lemmaId:v.id,subject:s.id,tense,word:conjugate(v.id,s.id,tense),
+ person:[1,2,2,3,3][i],gender:[null,'m','f','m','f'][i],number:'sg',
+ voice:'active',aspect:tense==='past'?'perfect':'imperfect',mood:tense==='past'?null:'indicative'
+}))))
+function lookup(input,mode='strict',pool=entries){
+ if(!['strict','guided','bare'].includes(mode)) throw new RangeError('Unknown lookup mode')
+ const clean=x=>x.normalize('NFC').trim()
+ const bare=x=>clean(x).replace(/[\u064b-\u0652]/gu,'')
+ const q=clean(input)
+ return pool.filter(({word})=>{
+   if(mode==='strict') return clean(word)===q
+   if(bare(word)!==bare(q)) return false
+   if(mode==='bare') return true
+   const groups=x=>clean(x).match(/[^\u064b-\u0652][\u064b-\u0652]*/gu)||[]
+   const target=groups(word), supplied=groups(q)
+   return supplied.join('')===q && supplied.every((g,i)=>
+     [target[i],target[i].replace(/[َُِْ]/gu,'')].includes(g))
+ })
+}
+function analyse(word,context=null,mode='strict'){
+ const candidates=lookup(word,mode,forms)
+ const matches=candidates.filter(f=>context===null||f.subject===context)
+ return {candidates,matches,conflict:candidates.length>0&&!matches.length}
+}
+const family=root=>entries.filter(e=>root!==null&&e.root===root)
+function renderVerbs(){
+ const id=$('#verb').value,t=$('#tense').value
+ $('#forms').innerHTML=subjects.map(s=>'<div class="entry row">'+s.gloss+
+   ar(s.word+' '+conjugate(id,s.id,t))+'</div>').join('')
+ $('#hint').textContent=t==='present'?'Notice that “you (m.)” and “she” share a verb form. The subject tells you which meaning fits.':'Look at the ending. The first three forms differ only in their final vowel.'
+}
+$('#words').innerHTML=entries.map(e=>'<div class="entry row"><div>'+e.gloss+'<br><small>'+e.id+' · '+e.latin+'</small></div>'+ar(e.word)+'</div>').join('')
+$('#roots').innerHTML=[...new Set(verbs.map(v=>v.root))].map(root=>
+ '<div class="family">'+ar(root)+family(root).map(e=>'<div class="entry row">'+e.gloss+ar(e.word)+'</div>').join('')+
+ '<button data-id="'+family(root)[0].id+'">View verb forms</button></div>').join('')
+function switchTab(i){
+ document.querySelectorAll('section').forEach((el,j)=>el.hidden=i!==j)
+ document.querySelectorAll('nav button').forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)))
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>switchTab(i))
+document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
+ $('#verb').value=b.dataset.id
+ renderVerbs()
+ switchTab(2)
+})
+$('#verb').onchange=$('#tense').onchange=renderVerbs
+renderVerbs()
+function shuffle(values){
+ const a=[...values]
+ for(let i=a.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1))
+   ;[a[i],a[j]]=[a[j],a[i]]
+ }
+ return a
+}
+function question(task,prompt,key,pool,note){
+ const others=shuffle([...new Set(pool)].filter(x=>x!==key)).slice(0,3)
+ return {task,prompt,key,choices:shuffle([key,...others]),note}
+}
+function makeDeck(){
+ const vocab=shuffle(entries).map(e=>question('Choose the headword meaning.',e.word,e.gloss,
+    entries.map(x=>x.gloss),e.latin+' · '+e.gloss))
+ const drills=verbs.flatMap((v,i)=>{
+   const form=conjugate(v.id,subjects[1].id,'present')
+   const meanings=analyse(form).matches.map(f=>subjects.find(s=>s.id===f.subject).gloss).join(' or ')
+   const related=family(v.root).map(x=>x.gloss).join(' · ')
+   return ['present','past'].map(t=>{
+     const s=shuffle(subjects)[0]
+     const key=conjugate(v.id,s.id,t)
+     return question('Choose “'+v.gloss+'” in the '+t+' for this subject.',s.word,ar(key),
+       subjects.map(x=>ar(conjugate(v.id,x.id,t))),ar(s.word+' '+key))
+   }).concat([
+    question('Which subjects fit this verb without context?',form,meanings,
+      ['I or he','you (f.) or she','he or she'],ar(subjects[1].word+' '+form)+' / '+ar(subjects[4].word+' '+form)),
+    question('Which U8 entries belong to this root?',v.root,related,
+      i?['write','book','read · book']:['read · write','read · book','book only'],family(v.root).map(x=>ar(x.word)).join(' · '))
+   ])
+ })
+ return [...vocab,...shuffle(drills)]
+}
+let deck,index,points,locked
+function score(){
+ $('#score').textContent=points+' correct · '+(index+Number(locked))+'/16 answered'
+ $('progress').value=index+Number(locked)
+}
+function display(){
+ locked=false
+ score()
+ const q=deck[index]
+ $('#feedback').textContent=''
+ $('#advance').hidden=true
+ $('#task').innerHTML='<p>'+q.task+'</p><bdi id="prompt" lang="ar" dir="rtl">'+q.prompt+'</bdi>'
+ $('#answers').replaceChildren()
+ for(const choice of q.choices){
+   const button=document.createElement('button')
+   button.innerHTML=choice
+   button.onclick=()=>{
+     if(locked)return
+     locked=true
+     const correct=choice===q.key
+     if(correct)points++
+     ;[...$('#answers').children].forEach((b,i)=>{
+       b.disabled=true
+       if(q.choices[i]===q.key)b.className='good'
+       else if(b===button)b.className='bad'
+     })
+     $('#feedback').innerHTML=(correct?'Correct. ':'Answer: '+q.key+' · ')+q.note
+     score()
+     $('#advance').textContent=index===15?'See results':'Next question'
+     $('#advance').hidden=false
+   }
+   $('#answers').append(button)
+ }
+}
+function restart(){deck=makeDeck();index=points=0;display()}
+$('#advance').onclick=()=>{
+ if(index===15){
+   $('#task').innerHTML='<h2>Round complete</h2><p>'+points+' of 16 correct. Restart for a fresh order.</p>'
+   $('#answers').replaceChildren()
+   $('#feedback').textContent=''
+   $('#advance').hidden=true
+ }else{index++;display()}
+}
+$('#reset').onclick=restart
+restart()
+</script>
+</html>
