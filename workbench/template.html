@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HASH'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROSE · Language workbench</title>
+<style>
+*{box-sizing:border-box}
+body{--paper:#f3f5f8;--card:#fff;--ink:#222039;--muted:#625f75;--line:#dedfe8;--accent:#6038ae;--tint:#efe9ff;--alert:#a02c34;margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+body.dark{color-scheme:dark;--paper:#14141e;--card:#20202f;--ink:#f7f5ff;--muted:#c3bfd7;--line:#414056;--accent:#cfb6ff;--tint:#33284e;--alert:#ffa4a4}
+main,header{max-width:1140px;margin:auto;padding:0 22px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding-block:18px;border-bottom:1px solid var(--line)}
+strong{display:flex;align-items:center;gap:10px;letter-spacing:.1em}
+strong:before{content:"";width:24px;height:24px;border-radius:50% 4px;background:linear-gradient(135deg,#a488e2,#5931b0)}
+h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.045em;margin:24px 0 18px}
+h2,label,summary{font-size:16px;font-weight:650;margin:0}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 13px;min-height:44px;max-width:100%}
+button,select,summary{cursor:pointer}
+button:hover,select{background:var(--tint);color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px;align-items:start}
+section,aside{min-width:0;border:1px solid var(--line);border-radius:18px;padding:20px;background:var(--card);box-shadow:0 3px 8px #16163904}
+textarea,input{width:100%;margin:12px 0;background:var(--paper)}
+textarea{resize:vertical;min-height:125px;font-size:19px;display:block}
+small,p,footer{color:var(--muted);font-size:14px}
+b{color:var(--accent)}
+p{margin:7px 0}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+#tokens{display:flex;gap:8px;flex-wrap:wrap;max-height:285px;overflow:auto;padding:5px;margin:10px -5px}
+#tokens button{background:var(--chip,var(--paper));color:var(--fg,var(--ink));border:1px solid transparent;overflow-wrap:anywhere;font-weight:600}
+#tokens button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+#tokens button.flag{border-bottom:4px solid #aa2637}
+#tokens span{font-size:12px;margin-left:8px;font-weight:500}
+#detail{background:var(--tint);padding:14px;border-radius:12px;overflow-wrap:anywhere}
+#summary{margin:0;font-weight:600;color:var(--accent)}
+#summary.warn{color:var(--alert)}
+#results{max-height:430px;overflow:auto;margin-top:8px}
+#results button{border:0;border-radius:0;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;width:100%;gap:5px;text-align:left;padding:11px 6px}
+#results button:focus-visible{outline-offset:-3px}
+#legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#legend span{padding:4px 8px;border-radius:6px;color:#201b30;font-size:13px}
+footer{padding:20px 0 34px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}main,header{padding-inline:12px}section,aside{padding:14px}h1{margin:15px 0}#results{max-height:265px}}
+</style></head><body>
+<header><strong>ROSE</strong><div class="row"><small>Offline · English</small><button id="theme" aria-pressed="false">Dark mode</button></div></header>
+<main><h1>Language workbench</h1>
+<div class="grid"><section>
+<div class="row"><label for="editor">Your text</label><div><label for="stage">Ceiling </label><select id="stage"></select></div></div>
+<textarea id="editor" maxlength="3000" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off">I can work. My work is important.</textarea>
+<div class="row"><p id="summary" role="status"></p><button id="clear">Clear</button></div>
+<p id="counts"></p><hr>
+<div class="row"><h2>Grammar</h2><small>Select a word to inspect it</small></div>
+<p>! marks vocabulary outside the chosen ceiling.</p>
+<div id="tokens"></div>
+<div id="detail" aria-live="polite"></div>
+<hr><details><summary>Class key · 12 colours</summary><div id="legend"></div></details>
+</section>
+<aside><div class="row"><label for="query">Vocabulary explorer</label><b id="total"></b></div>
+<input type="search" id="query" placeholder="Find a root or RV number" autocomplete="off">
+<label><input type="checkbox" id="only" style="width:20px;min-height:20px;vertical-align:middle"> Within ceiling only</label>
+<p>Select a root to insert it at the cursor.</p>
+<div id="results"></div></aside></div>
+<footer>ROSE 007 · English readings are provisional. Text stays in this window. Reloading may discard edits.</footer>
+</main>
+<script id="data" type="application/json">PRIVATE_DATA</script>
+<script>SCRIPT_BODY</script></body></html>
