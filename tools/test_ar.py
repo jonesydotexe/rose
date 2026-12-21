@@ -1,7 +1,10 @@
-"""Offline browser checks for ROSE-AR-001 through 004. Run from repository root."""
+"""Offline browser checks for ROSE-AR-001 through 005. Run from repository root."""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+
+import runpy
+assert runpy.run_path("ROSE-AR-005.py")["refreshed"]() == Path("ROSE-AR-005.html").read_text()
 
 with sync_playwright() as pw:
     for name in os.getenv("ENGINES", "chromium webkit").split():
@@ -137,6 +140,75 @@ with sync_playwright() as pw:
             assert '11/12' in get('#result').inner_text()
             get('#start').tap()
             assert get('progress').evaluate('el=>el.value')==0
+            assert not errors, errors
+            page.goto(Path('ROSE-AR-005.html').resolve().as_uri())
+            page.wait_for_selector('#reveal:enabled')
+            assert page.evaluate(fits)
+            assert page.evaluate('new Set(cards.map(c=>c.id)).size') == 108
+            assert page.evaluate('intervals') == [1,3,7,14,30,60,120]
+            assert get('#save').inner_text() == 'Saved locally'
+            get('#reveal').tap()
+            assert get('#model').inner_text() == 'أَنَا'
+            get('#known').tap()
+            assert page.evaluate("progress['AR-L001'].due===localDay(1)")
+            page.reload()
+            page.wait_for_selector('#reveal:enabled')
+            assert page.evaluate("current.id==='AR-L002' && progress['AR-L001'].step===1")
+            nav = get('nav button')
+            for i,deck_name in enumerate(['letters','sheets','verbs','sentences']):
+                get('#deck').select_option(deck_name)
+                get('#reveal').tap()
+                get('#study').tap()
+                assert get('iframe').nth(i).is_visible()
+                assert page.frames[i+1].evaluate(fits)
+                if i==0:
+                    page.frames[1].locator('#closeBtn').tap()
+                nav.first.tap()
+            nav.nth(2).tap()
+            page.frames[2].locator('#next').tap()
+            nav.nth(3).tap()
+            u8 = page.frames[3]
+            u8.locator('nav button').first.tap()
+            incorrect = u8.evaluate("deck[index].choices.findIndex(c=>c!==deck[index].key)")
+            u8.locator('#answers button').nth(incorrect).tap()
+            nav.first.tap()
+            assert page.evaluate("current.model") == u8.evaluate("deck[index].prompt")
+            assert '1 due' in get('#counts').inner_text()
+            get('#reveal').tap()
+            get('#again').tap()
+            nav.nth(2).tap()
+            assert 'S02' in page.frames[2].locator('.active header').inner_text()
+            nav.nth(4).tap()
+            u32 = page.frames[4]
+            u32.locator('nav button').first.tap()
+            u32.locator('#tiles button').filter(has_text='لْكِتَابُ').tap()
+            u32.locator('#tiles button').filter(has_text='لْجَدِيدُ').tap()
+            u32.locator('#check').tap()
+            nav.first.tap()
+            assert page.evaluate("current.id") == 'pair-8-31'
+            assert page.evaluate("""() => {
+              const original=localDay
+              let delta=0
+              localDay=(n=0)=>original(delta+n)
+              for(const days of [1,3,7,14,30,60,120,120]){
+                document.querySelector('#reveal').click()
+                grade(true)
+                if(progress['pair-8-31'].due!==localDay(days))return false
+                delta+=days
+                document.querySelector('#deck').value='sentences'
+                review()
+              }
+              document.querySelector('#reveal').click()
+              grade(false)
+              return progress['pair-8-31'].step===0 && progress['pair-8-31'].due===localDay(1)
+            }""")
+            page.evaluate("localStorage.setItem(key,'broken')")
+            page.reload()
+            page.wait_for_selector('#reveal:enabled')
+            assert get('#save').inner_text() == 'Session only'
+            get('#reveal').tap()
+            get('#again').tap()
+            assert page.evaluate("localStorage.getItem(key)") == 'broken'
             assert not errors, errors
             print(name, width, height, "passed", flush=True)
             page.close()
