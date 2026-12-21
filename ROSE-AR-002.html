@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROSE Arabic • Naskh practice</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;background:#eef1ec;color:#153f3d;font:16px/1.45 system-ui;max-width:840px}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:12px}
+select,button{font:inherit;min-height:44px;border:1px solid #aec2bc;border-radius:9px;background:white;color:inherit;padding:5px 10px}
+select{flex:1;min-width:0;width:100%}
+button{cursor:pointer}button:disabled{opacity:.45}
+#print{background:#164c45;color:white}
+article{padding:5%;background:white;display:none}
+.active{display:block}
+header,footer,.caption{display:flex;justify-content:space-between;align-items:center;gap:5px}
+header,footer{font-size:13px;font-weight:600}
+header{color:#965027;letter-spacing:1px}
+h1{font: bold clamp(26px,5vw,36px) Georgia;margin:12px 0}
+p{margin:8px 0}
+.tip{border-left:3px solid #bd7849;padding-left:12px}
+section{margin:20px 0}
+.caption{font-size:14px;font-weight:600}
+small{font-size:12px;color:#48645e;font-weight:400}
+.line{display:flex;position:relative;align-items:center;justify-content:space-around;height:84px;border-bottom:1px dotted #a4b9b5}
+.line:before{position:absolute;content:"";left:0;right:0;top:64%;border-top:1px solid #b8c6c3}
+bdi{position:relative;font:40px/1 'Noto Naskh Arabic','Geeza Pro',serif;white-space:pre}
+.trace{color:#aaa}
+.model{display:flex;gap:14px;align-items:center}
+.model bdi{font-size:31px}
+footer{border-top:2px solid;padding-top:10px;flex-wrap:wrap}
+@media(max-width:560px){select{flex-basis:100%}nav{justify-content:center}button{font-size:14px;padding:4px 7px}.line bdi{font-size:32px}.line bdi:nth-child(3){display:none}.model{gap:7px}.model bdi{font-size:26px}.caption{flex-wrap:wrap}}
+@page{size:A4;margin:14mm}
+@media print{
+ body{background:white;font-size:11pt;max-width:none}
+ nav{display:none}
+ article{padding:0;break-after:page}
+ article:last-child{break-after:auto}
+ body.all article{display:block}
+ h1{font-size:24pt}
+ section{margin:4mm 0;break-inside:avoid}
+ .line{height:19mm}
+ .line bdi{font-size:28pt}
+ .trace{color:#aaa;print-color-adjust:exact}
+ footer{font-size:10pt}
+}
+</style>
+<nav aria-label="Worksheet controls">
+<select aria-label="Lesson"></select>
+<button id="prev">Back</button><button id="next">Next</button>
+<button id="print">Print sheet</button><button id="all">Print all</button>
+</nav>
+<main aria-live="polite"></main>
+<script>
+const lessons = [
+ ['Tall strokes','Draw alif from the top down. Give isolated lām a curved foot below the line. In the last row, lift after alif before starting lām.','Alif|ا','Lām|ل','Two lāms|لل','Break after alif|ال'],
+ ['One body, three dot patterns','Sweep a shallow bowl from right to left. Add the dots after the body. Keep the three dots of thāʾ in a triangle.','Bāʾ|ب','Tāʾ|ت','Thāʾ|ث','Dot drill|بَتَثَ'],
+ ['Bowls below the line','Round the bowl of nūn below the baseline. Sweep the tail of yāʾ under the body. Compare the dots in the joined pair.','Nūn|ن','Yāʾ|ي','Join drill|ني','House|بَيْت'],
+ ['Open loops','Shape a short top stroke, then turn down into a wide bowl. Place the dot inside for jīm and above for khāʾ. Leave ḥāʾ plain.','Jīm|ج','Ḥāʾ|ح','Khāʾ|خ','Love|حُبّ'],
+ ['Four letters that stop a join','Keep dāl compact on the line. Let rāʾ curve below it. Add a dot for dhāl or zāy. None of these four connects to its left.','Dāl|د','Dhāl|ذ','Rāʾ|ر','Zāy|ز'],
+ ['Teeth and tails','Make three short teeth before the deep final bowl. Keep the teeth visible when you join. Add three dots for shīn.','Sīn|س','Shīn|ش','Tooth|سِنّ','Sound drill|شَشَ'],
+ ['Wide counters','Keep a small white opening inside the broad head. Add a short tooth before the bowl. Only ḍād takes a dot.','Ṣād|ص','Ḍād|ض','Patience|صَبْر','He struck|ضَرَبَ'],
+ ['Upright stems','Close the low oval first, then add the tall stem. Give ẓāʾ one dot. Compare the stem height with alif.','Ṭāʾ|ط','Ẓāʾ|ظ','Mud|طِين','Shadow|ظِلّ'],
+ ['Changing heads','Start with the small open head. Compare the pinched medial head with the wide isolated curve. Add one dot for ghayn.','ʿAyn|ع','Ghayn|غ','Eye|عَيْن','Tomorrow|غَد'],
+ ['Small loops','Keep the small head open inside. Fāʾ has a flat tail and one dot. Qāf has a deeper bowl and two dots.','Fāʾ|ف','Qāf|ق','Elephant|فِيل','Heart|قَلْب'],
+ ['Angles and curves','Compare the angled initial kāf with the small inner mark in its final body. Give mīm a compact head and descending final tail.','Kāf|ك','Mīm|م','How many?|كَمْ','Office|مَكْتَب'],
+ ['Last two letters','Compare all four shapes of hāʾ. Give wāw a small loop and a curved tail. Lift after wāw even inside a word.','Hāʾ|ه','Wāw|و','He|هُوَ','Rose • gaps|وَرْدَة'],
+ ['Hamza and its seats','Copy the small hamza carefully above or below its seat. Keep the madda in the final pair distinct from hamza.','Free • on alif|ء أ','Below • madda|إ آ','Wāw • yāʾ seat|ؤ ئ','I read|أَقْرَأُ'],
+ ['Word endings and lām–alif','Put two dots above tāʾ marbūṭa. Leave alif maqṣūra undotted. In lām–alif, practise crossing the two tall strokes.','School|مَدْرَسَة','On|عَلَى','No|لَا','Door • lift after alif|بَاب'],
+ ['Vowels and doubling','Place fatḥa above and kasra below. Curl ḍamma above. Sukūn marks no vowel. Shadda doubles a consonant.','Short vowels|بَ بِ بُ','Sukūn|أَبْ','Shadda|رَبّ','You write • masculine|تَكْتُبُ'],
+ ['Tanwīn and recall','Copy the three endings of “book”. Keep the extra alif in the second row. Finally cover the last model and write “you write” from memory.','Nominative|كِتَابٌ','Accusative|كِتَابًا','Genitive|كِتَابٍ','You write • masculine|أَنْتَ تَكْتُبُ']
+]
+const $ = s => document.querySelector(s)
+const arabic = s => '<bdi dir="rtl" lang="ar">'+s+'</bdi>'
+function drill(item){
+ const [label,x]=item.split('|')
+ const single=x.length===1
+ const shapes=single?('ادذرزو'.includes(x)?[x,'ـ'+x]:[x,x+'ـ','ـ'+x+'ـ','ـ'+x]):[x]
+ const sample=single?x+'  '+x+x+x:x
+ return '<section><div class="caption">'+label+'<div class="model">'+shapes.map(arabic).join('')+'</div></div>'+
+ '<div class="line" dir="rtl">'+arabic(sample)+'<span class="trace">'+arabic(sample)+'</span><bdi></bdi><bdi></bdi></div>'+
+ '<div class="line"></div></section>'
+}
+lessons.forEach(([title,tip,...rows],i)=>{
+ const id='S'+String(i+1).padStart(2,'0')
+ $('select').add(new Option(id+' · '+title,i))
+ const page=document.createElement('article')
+ page.innerHTML='<header><span>ROSE / AR &nbsp; '+id+'</span><span>DATE __________</span></header><h1>'+title+'</h1><p class="tip">'+tip+'</p>'+
+ '<p>Start on the right. Trace the grey sample, copy to the left, then hide the model and repeat on the blank line.</p>'+
+ '<small>Letter key, left to right · isolated / initial / medial / final. Two shapes mean isolated / final. Long connectors show joins.</small>'+
+ rows.map(drill).join('')+'<footer><span>Check &nbsp; □ Shape &nbsp; □ Dots &nbsp; □ Joins &nbsp; □ Line &nbsp; □ Marks</span><span>Retry __________</span></footer>'
+ $('main').append(page)
+})
+function show(n){
+ document.querySelectorAll('article').forEach((a,i)=>a.classList.toggle('active',n===i))
+ $('select').selectedIndex=n
+ $('#prev').disabled=n===0
+ $('#next').disabled=n===lessons.length-1
+}
+$('select').onchange=e=>show(e.target.selectedIndex)
+$('#prev').onclick=()=>show($('select').selectedIndex-1)
+$('#next').onclick=()=>show($('select').selectedIndex+1)
+$('#print').onclick=()=>{document.body.classList.remove('all');window.print()}
+$('#all').onclick=()=>{document.body.classList.add('all');window.print()}
+window.onafterprint=()=>document.body.classList.remove('all')
+show(0)
+</script></html>

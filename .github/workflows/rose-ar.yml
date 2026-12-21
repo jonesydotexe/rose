@@ -1,0 +1,25 @@
+name: Arabic handwriting
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'ROSE-AR-*'
+      - 'tools/test_ar.py'
+      - '.github/workflows/rose-ar.yml'
+permissions:
+  contents: read
+jobs:
+  arabic-mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test offline worksheets and chart on touch viewports
+        run: |
+          /usr/bin/python3.12 -m venv "$RUNNER_TEMP/ar-env"
+          source "$RUNNER_TEMP/ar-env/bin/activate"
+          pip install --only-binary=:all: --require-hashes -r tools/browser.lock
+          playwright install --with-deps chromium webkit
+          python tools/test_ar.py

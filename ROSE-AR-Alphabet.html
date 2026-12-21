@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROSE · Arabic alphabet</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1600px;background:#f8f5ec;color:#143e39;font:15px system-ui;padding:0 2vw}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}header{height:60px}strong{font-size:clamp(16px,2vw,24px)}button{cursor:pointer;color:inherit;background:transparent;border:0;font:inherit}header button,nav button{border:1px solid #9bb4ab;border-radius:24px;padding:9px 12px;font-size:13px}main{display:grid;grid-template-columns:1fr 1fr;gap:2vw}section{background:white;border-radius:12px;overflow:hidden}.line{display:grid;grid-template-columns:1.45fr repeat(4,1fr);align-items:center;width:100%;text-align:center;padding:0;border-bottom:1px solid #e4ebe6;height:max(41px,calc((100dvh - 148px)/14))}.labels{background:#164b44;color:white;height:36px;font-size:13px}.line>*:first-child{text-align:left;padding-left:10%}b{font-weight:500;font-size:14px}span[lang]{font:clamp(25px,3.8dvh,4vw)/1.2 'Noto Naskh Arabic','Geeza Pro',Arial,sans-serif}.line span:nth-child(2){color:#a04721}.line:hover:not(.labels){background:#edf6ee}i{color:#a66743;font-style:normal}footer{padding:10px 0;font-size:13px}dialog{width:min(94vw,850px);border:0;border-radius:18px;color:inherit;text-align:center;padding:2vw}dialog::backdrop{background:#092721c9}dialog .line{grid-template-columns:repeat(4,1fr)}dialog .line>*:first-child{text-align:center;padding:0}dialog .forms{height:32dvh}dialog span[lang]{font-size:min(14vw,18dvh)}h2{margin:10px}nav{justify-content:center}p{font-size:14px}
+@media(max-width:720px){main{grid-template-columns:1fr}header{position:sticky;top:0;background:#f8f5ec}footer{display:block}footer strong{display:block}.line{height:52px}.labels{height:36px}span[lang]{font-size:31px}b{font-size:13px}}
+</style>
+<header><strong>Arabic alphabet</strong><button id="zoom">⛶ Full screen</button></header>
+<main></main><footer>ROSE · AR &nbsp; / &nbsp; Tap a row to enlarge. <span>— No forward join. Use isolated or final.</span></footer>
+<dialog><h2></h2><article></article><p></p><nav><button id="prev">← Previous</button><button id="closeBtn">Close</button><button id="next">Next →</button></nav></dialog>
+<script>
+const letters=[...'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'],names='Alif Bāʾ Tāʾ Thāʾ Jīm Ḥāʾ Khāʾ Dāl Dhāl Rāʾ Zāy Sīn Shīn Ṣād Ḍād Ṭāʾ Ẓāʾ ʿAyn Ghayn Fāʾ Qāf Kāf Lām Mīm Nūn Hāʾ Wāw Yāʾ'.split(' ')
+const labels='<span>Iso</span><span>Init</span><span>Med</span><span>Fin</span>'
+const stop=c=>'ادذرزو'.includes(c)
+function forms(c){return [c,stop(c)?null:c+'ـ',stop(c)?null:'ـ'+c+'ـ','ـ'+c].map(x=>x?'<span lang="ar" dir="rtl">'+x+'</span>':'<i>—</i>').join('')}
+const modal=document.querySelector('dialog')
+let index=0
+function show(n){
+ index=(n+28)%28
+ const c=letters[index]
+ modal.querySelector('h2').textContent=names[index]+' · '+(index+1)+' / 28'
+ modal.querySelector('article').innerHTML='<div class="line labels">'+labels+'</div><div class="line forms">'+forms(c)+'</div>'
+ modal.querySelector('p').textContent=stop(c)?'Cannot connect to the letter on its left. Use the final shape when joined from the right, otherwise isolated.':'Joins on both sides when neighbours allow. The extended lines show connections.'
+ if(!modal.open)modal.showModal()
+}
+for(let start of [0,14]){
+ const s=document.createElement('section')
+ s.innerHTML='<div class="line labels"><span>Name</span>'+labels+'</div>'
+ letters.slice(start,start+14).forEach((c,i)=>{
+ const row=document.createElement('button')
+ row.className='line'
+ row.innerHTML='<b>'+names[start+i]+'</b>'+forms(c)
+ row.onclick=()=>show(start+i)
+ s.append(row)})
+ document.querySelector('main').append(s)
+}
+prev.onclick=()=>show(index-1)
+next.onclick=()=>show(index+1)
+closeBtn.onclick=()=>modal.close()
+modal.onkeydown=e=>{if(e.key==='ArrowRight')show(index+1);if(e.key==='ArrowLeft')show(index-1)}
+zoom.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{zoom.textContent='Open in browser for full screen'}}
+document.onfullscreenchange=()=>zoom.textContent=document.fullscreenElement?'Exit full screen':'⛶ Full screen'
+</script></html>
