@@ -28,6 +28,9 @@ jobs:
       - name: Check vocabulary highlighting in Chromium and WebKit
         run: |
           "$RUNNER_TEMP/preview-env/bin/python" tools/check_highlight.py
+      - name: Offline workbench mobile Chromium and WebKit
+        run: |
+          "$RUNNER_TEMP/preview-env/bin/python" -B tools/check_workbench.py
       - name: Stage both allowlisted routes
         run: |
           test ! -L demo && test ! -e _preview && test ! -L _preview
