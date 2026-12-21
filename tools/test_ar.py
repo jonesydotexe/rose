@@ -1,4 +1,4 @@
-"""Offline browser checks for ROSE-AR-001 through 003. Run from repository root."""
+"""Offline browser checks for ROSE-AR-001 through 004. Run from repository root."""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -90,6 +90,53 @@ with sync_playwright() as pw:
             assert '15 of 16' in get('#task').inner_text()
             get('#reset').tap()
             assert get('progress').evaluate('el=>el.value') == 0
+            assert not errors, errors
+            page.goto(Path('ROSE-AR-004.html').resolve().as_uri())
+            assert page.evaluate(fits)
+            assert page.evaluate("""() => entries.length===32 &&
+              new Set(entries.map(e=>e.id)).size===32 &&
+              nouns.length===21 && adjectives.length===4 &&
+              entries.filter(e=>e.root==='ك ت ب').length===5 &&
+              definite('شَمْس')==='اَلشَّمْسُ'.normalize('NFC') &&
+              definite('قَمَر')==='اَلْقَمَرُ' &&
+              pair(entries[16],entries[31]).predicate==='جَمِيلَةٌ' &&
+              nouns.every(n=>adjectives.every(a=>{
+                const p=pair(n,a)
+                return new Set([p.subject,p.modifier,p.wrong,p.predicate,n.word+'ٌ']).size===5
+              }))""")
+            tabs.nth(1).tap()
+            for stage in [8,16,32]:
+                get('#stage').select_option('U'+str(stage))
+                assert get('#list .entry').count()==stage and page.evaluate(fits)
+            get('#list button').first.tap()
+            assert get('#families').is_visible() and page.evaluate(fits)
+            tabs.nth(2).tap()
+            get('#noun').select_option('sun')
+            get('#adj').select_option('beautiful')
+            assert 'Sun letter' in get('#contrast').inner_text() and page.evaluate(fits)
+            get('#try').tap()
+            assert get('#meaning').inner_text()=='The sun is beautiful.'
+            def tile(word):
+                get('#tiles button').filter(has_text=word).first.tap()
+            import re
+            def choose(word):
+                tile(re.compile('^'+re.escape(word)+'$'))
+            for i in range(12):
+                p=page.evaluate('pair(...round[index])')
+                choose(p['subject'])
+                if i==0:
+                    choose(p['modifier'])
+                    get('#check').tap()
+                    assert 'article' in get('#result').inner_text()
+                    get('#undo').tap()
+                choose(p['predicate'])
+                get('#check').tap()
+                assert get('#check').is_disabled() and page.evaluate(fits)
+                if i<11:
+                    get('#next').tap()
+            assert '11/12' in get('#result').inner_text()
+            get('#start').tap()
+            assert get('progress').evaluate('el=>el.value')==0
             assert not errors, errors
             print(name, width, height, "passed", flush=True)
             page.close()

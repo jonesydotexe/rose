@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROSE · Arabic U32</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:740px;padding:18px 14px 40px;background:#f6f3eb;color:#163c37;font:16px/1.5 system-ui}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{font-size:13px;letter-spacing:2px;font-weight:bold}h1{font:32px Georgia;margin:16px 0}
+button,select{font:inherit;min-height:46px;color:inherit;border:1px solid #bdcdc5;border-radius:12px;background:#fff;padding:8px;cursor:pointer}
+nav button{flex:1;font-size:14px;padding:5px 2px}button[aria-pressed=true],.primary{background:#12564b;color:white}
+section{background:#fff;padding:18px;border-radius:18px;margin-top:16px}
+h2{font:24px Georgia;margin:0 0 12px}p{margin:10px 0}
+bdi{font:32px/1.65 'Noto Naskh Arabic','Geeza Pro',serif;display:inline-block}
+#prompt{font-size:clamp(36px,10vw,54px);display:block;text-align:center;margin:14px auto}
+#answers,.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#answers button{min-height:70px}
+button:disabled{cursor:default;opacity:1}
+.good{background:#d8efe1;border-color:#148359}.bad{background:#fbe1d6;border-color:#bc5424}
+#feedback{font-weight:600}#advance{width:100%}
+small,.sub{color:#48655f;font-size:14px}progress{width:100%;accent-color:#12564b}
+.entry{border-top:1px solid #dce4df;padding:10px 0}
+.entry bdi{min-width:35%;text-align:right}
+select{max-width:49%;flex:1}
+.family{background:#f4f6ef;border-radius:12px;padding:12px;margin:12px 0}
+@media(max-width:370px){section{padding:12px}nav button{font-size:13px}body{padding:12px 9px}bdi{font-size:28px}}
+</style>
+<style>
+#built{border-bottom:2px solid #b99b72;min-height:62px;text-align:center;margin:14px 0}
+#tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#tiles button{padding:0 12px}
+#tiles button:disabled{opacity:.35}
+#result{min-height:28px;margin:12px 0}
+#list button{width:100%;text-align:left;border:0;border-top:1px solid #ddd;border-radius:0}
+#list button:hover{background:#f4f7f4}
+[hidden]{display:none!important}
+details{margin-top:14px}summary{cursor:pointer;padding:8px 0}
+#contrast bdi{display:block;text-align:right}
+</style>
+<header>ROSE / AR <span>U32 · MSA</span></header>
+<h1>Describe a thing</h1>
+<nav aria-label="Study mode"><button>Build</button><button>Words</button><button>Articles</button><button>Roots</button></nav>
+<main>
+<section>
+<div class="row"><small id="count"></small><button id="start">Restart</button></div>
+<progress max="12" value="0" aria-label="Completed"></progress>
+<h2 id="meaning"></h2>
+<p class="sub">Tap the subject first, then the adjective. Read from right to left.</p>
+<div id="built" dir="rtl" aria-live="polite"></div>
+<div id="tiles" dir="rtl"></div>
+<div id="result" role="status"></div>
+<div class="row"><button id="undo">Undo</button><button id="check" class="primary">Check</button><button id="next" hidden>Next</button></div>
+<details><summary>How does the sentence work?</summary>
+Use a definite noun followed by an indefinite adjective with matching gender. Leave out “is” in this present-tense pattern. The final vowels here show nominative case.</details>
+</section>
+<section hidden>
+<div class="row"><h2>Headwords</h2><select id="stage" aria-label="Vocabulary stage"><option>U8</option><option>U16</option><option selected>U32</option></select></div>
+<p class="sub">Tap a root-linked word to see its family. Adjectives use the masculine citation form.</p>
+<div id="list"></div></section>
+<section hidden>
+<h2>Adding “the”</h2>
+<div class="row"><select id="noun" aria-label="Noun"></select><select id="adj" aria-label="Adjective"></select></div>
+<div id="contrast"></div>
+<p>For a description inside a definite phrase, both words take the article. For a sentence here, only the subject does.</p>
+<button id="try">Start round with this sentence</button>
+</section>
+<section hidden><h2>Shared radicals</h2>
+<p>These are the U32 members of each family. Pronouns are listed separately under Words.</p><div id="families"></div></section>
+</main>
+<script>
+'use strict'
+const $ = s => document.querySelector(s)
+const ar = text => '<bdi lang="ar" dir="rtl">'+text+'</bdi>'
+const entries = [
+ ['أَنَا','I','anā'],['أَنْتَ','you (m.)','anta'],['أَنْتِ','you (f.)','anti'],
+ ['هُوَ','he','huwa'],['هِيَ','she','hiya'],['كَتَبَ','write','kataba','ك ت ب'],
+ ['قَرَأَ','read','qaraʾa','ق ر ء'],['كِتَاب','book','kitāb','ك ت ب']
+].map(([word,gloss,latin,root=null],i)=>({
+ id:'AR-L00'+(i+1),rank:i+1,word,gloss,latin,root,pos:i<5?'pronoun':i<7?'verb':'noun'
+}))
+entries[7].gender='m'
+const extra=[
+ ['مَكْتَب','desk','maktab','ك ت ب','m'],
+ ['مَكْتَبَة','library','maktaba','ك ت ب','f'],
+ ['قَلَم','pen','qalam','ق ل م','m'],
+ ['بَيْت','house','bayt','ب ي ت','m'],
+ ['بَاب','door','bāb','ب و ب','m'],
+ ['مَدْرَسَة','school','madrasa','د ر س','f'],
+ ['دَرْس','lesson','dars','د ر س','m'],
+ ['رِسَالَة','letter','risāla','ر س ل','f'],
+ ['شَمْس','sun','shams','ش م س','f'],
+ ['قَمَر','moon','qamar','ق م ر','m'],
+ ['طَرِيق','road','ṭarīq','ط ر ق','m'],
+ ['سَيَّارَة','car','sayyāra','س ي ر','f'],
+ ['شَجَرَة','tree','shajara','ش ج ر','f'],
+ ['حَدِيقَة','garden','ḥadīqa','ح د ق','f'],
+ ['نَهْر','river','nahr','ن ه ر','m'],
+ ['مَدِينَة','city','madīna','م د ن','f'],
+ ['غُرْفَة','room','ghurfa','غ ر ف','f'],
+ ['صُورَة','picture','ṣūra','ص و ر','f'],
+ ['قِرَاءَة','reading','qirāʾa','ق ر ء','f'],
+ ['كِتَابَة','writing','kitāba','ك ت ب','f'],
+ ['كَبِير','big','kabīr','ك ب ر',null],
+ ['صَغِير','small','ṣaghīr','ص غ ر',null],
+ ['جَدِيد','new','jadīd','ج د د',null],
+ ['جَمِيل','beautiful','jamīl','ج م ل',null]
+]
+extra.forEach(([word,gloss,latin,root,gender],i)=>{
+ const rank=i+9
+ entries.push({rank,id:'AR-L'+String(rank).padStart(3,'0'),word,gloss,latin,root,gender,pos:gender?'noun':'adjective'})
+})
+const nouns=entries.filter(e=>e.pos==='noun')
+const adjectives=entries.filter(e=>e.pos==='adjective')
+const sun=w=>'تثدذرزسشصضطظلن'.includes(w[0])
+function definite(w){
+ return (sun(w)?'اَل'+w[0]+'ّ'+w.slice(1):'اَلْ'+w).normalize('NFC')+'ُ'
+}
+function pair(n,a){
+ const stem=a.word+(n.gender==='f'?'َة':'')
+ return {subject:definite(n.word),predicate:stem+'ٌ',modifier:definite(stem),
+ wrong:a.word+(n.gender==='f'?'':'َة')+'ٌ',english:'The '+n.gloss+' is '+a.gloss+'.'}
+}
+const tabs=[...document.querySelectorAll('nav button')]
+function tab(i){
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j)
+ window.scrollTo(0,0)
+}
+tabs.forEach((b,i)=>b.onclick=()=>tab(i))
+const roots=[...new Set(entries.map(e=>e.root).filter(Boolean))]
+$('#families').innerHTML=roots.map((r,i)=>'<div class="family" id="family'+i+'">'+ar(r)+entries.filter(e=>e.root===r).map(e=>'<div class="entry row">'+e.gloss+ar(e.word)+'</div>').join('')+'</div>').join('')
+function words(){
+ $('#list').replaceChildren()
+ for(const e of entries.slice(0,Number($('#stage').value.slice(1)))){
+   const row=document.createElement(e.root?'button':'div')
+   row.className='row entry'
+   row.innerHTML='<div>'+e.gloss+' · '+(e.gender==='m'?'masc.':e.gender==='f'?'fem.':e.pos)+'<br><small>'+e.id+' · '+e.latin+'</small></div>'+ar(e.word)
+   if(e.root)row.onclick=()=>{tab(3);$('#family'+roots.indexOf(e.root)).scrollIntoView()}
+   $('#list').append(row)
+ }
+}
+$('#stage').onchange=words
+nouns.forEach(n=>$('#noun').add(new Option(n.gloss)))
+adjectives.forEach(a=>$('#adj').add(new Option(a.gloss)))
+function selected(){return [nouns[$('#noun').selectedIndex],adjectives[$('#adj').selectedIndex]]}
+function contrast(){
+ const [n,a]=selected(),p=pair(n,a)
+ $('#contrast').innerHTML='<p>'+(n.gender==='f'?'Feminine':'Masculine')+' · '+
+ (sun(n.word)?'Sun letter. Double the first sound and leave lām silent.':'Moon letter. Pronounce the lām.')+'</p>'+
+ 'Indefinite then definite (read right to left)'+ar(n.word+'ٌ ← '+p.subject)+
+ 'the '+a.gloss+' '+n.gloss+ar(p.subject+' '+p.modifier)+p.english+ar(p.subject+' '+p.predicate)
+}
+$('#noun').onchange=$('#adj').onchange=contrast
+// Curated prompts include both genders and both article patterns.
+const prompts=[[8,31],[14,29],[15,30],[20,31],[18,32],[17,32],[12,29],[10,30],[23,29],[22,32],[9,31],[16,31]]
+let round,index,chosen,miss,points,solved
+function reset(first){
+ round=prompts.map(([n,a])=>[entries[n-1],entries[a-1]])
+ if(first)round=[first,...round.filter(([n,a])=>n!==first[0]||a!==first[1])].slice(0,12)
+ index=points=0
+ draw()
+}
+function update(){
+ $('#built').innerHTML=ar(chosen.map(b=>b.textContent).join(' '))
+ $('#undo').disabled=solved||!chosen.length
+ $('#check').disabled=solved||chosen.length!==2
+ $('#count').textContent=(index+1)+' / 12 · '+points+' first try'
+ $('progress').value=index+Number(solved)
+}
+function draw(){
+ chosen=[];miss=solved=false
+ const [n,a]=round[index],p=pair(n,a)
+ $('#meaning').textContent=p.english
+ $('#result').textContent=''
+ $('#next').hidden=true
+ $('#tiles').replaceChildren()
+ const options=[p.subject,p.predicate,p.modifier,p.wrong,n.word+'ٌ']
+ while(options.length){
+   const b=document.createElement('button')
+   b.innerHTML=ar(options.splice(Math.floor(Math.random()*options.length),1)[0])
+   b.onclick=()=>{
+     if(solved||chosen.length===2)return
+     chosen.push(b);b.disabled=true;update()
+   }
+   $('#tiles').append(b)
+ }
+ update()
+}
+$('#undo').onclick=()=>{chosen.pop().disabled=false;$('#result').textContent='';update()}
+$('#check').onclick=()=>{
+ const [n,a]=round[index],p=pair(n,a)
+ const [x,y]=chosen.map(b=>b.textContent)
+ if(x!==p.subject||y!==p.predicate){
+   miss=true
+   $('#result').textContent=x!==p.subject?'Start with the noun meaning “the '+n.gloss+'”.':y===p.modifier?'Remove the second article to make a sentence.':'Match the '+(n.gender==='f'?'feminine':'masculine')+' noun. Use Undo to retry.'
+ }else{
+   solved=true
+   if(!miss)points++
+   $('#result').textContent=index===11?'Complete · '+points+'/12 correct on the first try.':'Correct. Copy it once from memory.'
+   $('#next').hidden=index===11
+   document.querySelectorAll('#tiles button').forEach(b=>b.disabled=true)
+ }
+ update()
+}
+$('#next').onclick=()=>{index++;draw()}
+$('#start').onclick=()=>reset()
+$('#try').onclick=()=>{reset(selected());tab(0)}
+words();contrast();reset();tab(0)
+</script></html>
