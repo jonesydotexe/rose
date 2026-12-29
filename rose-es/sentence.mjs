@@ -86,7 +86,8 @@ export function createSentenceEngine({baseline,extensions,conversation}){
   const fused=v.surface+c.surface;
   add(v.lemma,fused,'attached',{verb:v,clitic:c});
  }
- function analyze(text,{view='conversation',ceiling=512,context={}}={}){
+ function analyze(text,{view='conversation',ceiling=512,context={},clause_mood='indicative',complement_gap=null}={}){
+  if(!['indicative','subjunctive'].includes(clause_mood)||![null,'que','si'].includes(complement_gap))throw Error('invalid clause mode');
   if(!Object.hasOwn(maps,view)||!STAGES.includes(ceiling))throw Error('invalid view or ceiling');
   if(!context||typeof context!=='object'||Array.isArray(context)||Object.keys(context).some(k=>!['subject_slot','gender','verb_lemma_id','tense','clitic_reading','subject_lemma_id','word_order'].includes(k))||
    (context.subject_lemma_id!=null&&!ids.has(context.subject_lemma_id))||(context.word_order!=null&&!['SVO','SOV','VSO','VOS','OVS','OSV','SV','VS','VO','OV','V'].includes(context.word_order))||
@@ -99,6 +100,7 @@ export function createSentenceEngine({baseline,extensions,conversation}){
   if(text.length>240)return {...base,status:'unsupported',reason:'input too long'};
   const normalized=normalize(text.trim());
   const question=normalized.startsWith('¿')&&normalized.endsWith('?');
+  if(question&&(complement_gap||clause_mood!=='indicative'))return {...base,status:'unsupported',reason:'embedded clause mode requires declarative input'};
   const clean=question?normalized.slice(1,-1).trim():normalized.replace(/\.$/,'');
   if(!/^[a-záéíóúüñ]+(?:\s+[a-záéíóúüñ]+)*$/u.test(clean))return {...base,status:'unsupported',reason:'plain clause or paired question marks required'};
   const words=clean.split(/\s+/);
@@ -144,11 +146,15 @@ export function createSentenceEngine({baseline,extensions,conversation}){
    const out=[];
    const record=(end,tokens,frame,gender=null)=>out.push({end,tokens,frame,gender});
    if(f.usage==='existential'){
-    if(subject.tokens.length)return [];
+    if(subject.tokens.length||complement_gap)return [];
     for(const x of np(i,'object'))record(x.end,x.tokens,'existential');
     return out;
    }
    const lemma=f.lemma;
+   if(complement_gap){
+    if((complement_gap==='que'&&['decir','saber','ver','querer'].includes(lemma))||(complement_gap==='si'&&['saber','preguntar'].includes(lemma)))record(i,[],'clausal-complement');
+    return out;
+   }
    if(lemma==='ser'||lemma==='estar'){
     for(const a of at(i,'adjective'))if(a.number===num(slot(f.person,f.number))&&matchGender(a.gender,subject.gender))record(i+1,[a],'copula-adjective',a.gender);
     if(lemma==='ser'){
@@ -208,6 +214,7 @@ export function createSentenceEngine({baseline,extensions,conversation}){
   function cliticTail(f,subject,i,cl,s,wh,topic){
    const out=[];
    const record=(end,tokens,frame,gender=null)=>out.push({end,tokens,frame,gender,clitics:[]});
+   if(complement_gap)return !cl.tokens.length&&!wh&&!topic?tail(f,subject,i).map(c=>({...c,clitics:[]})):[];
    if(!cl.tokens.length){
     if(modal.has(f.lemma))for(const a of at(i,'attached')){
      const v={...a.verb,token_index:i,segment_index:0,orthographic_surface:a.surface};
@@ -286,12 +293,12 @@ export function createSentenceEngine({baseline,extensions,conversation}){
    if(context.subject_lemma_id&&context.subject_lemma_id!==subject_lemma_id)return;
    const order=[...(subjectTokens.length?[['S',subjectTokens[0].token_index]]:[]),['V',f.token_index],...(objectTokens.length?[['O',objectTokens[0].token_index]]:[])].sort((a,b)=>a[1]-b[1]).map(x=>x[0]).join('');
    if(context.word_order&&context.word_order!==order)return;
-   analyses.push({frame:c.frame,subject_lemma_id,clause_type:question?'interrogative':'declarative',question_role:wh?.kind??(question?'polar':null),word_order:order,subject:f.usage==='existential'?{kind:'impersonal'}:{kind:c.frame.startsWith('question-subject:')?'interrogative':explicit?'explicit':'implicit',slot:s,gender:gender??c.gender??null},negative:!!neg,verb_form_id:f.form_id,tokens,lemma_ids,distinct_lemmas:lemma_ids.length,outside});
+   analyses.push({frame:c.frame,subject_lemma_id,subject_token_indices:unique(subjectTokens.map(t=>t.token_index)),object_lemma_id:objectTokens.find(t=>t.role==='noun'||t.role==='interrogative')?.lemma_id??null,object_token_indices:unique(objectTokens.map(t=>t.token_index)),clause_type:question?'interrogative':'declarative',question_role:wh?.kind??(question?'polar':null),word_order:order,subject:f.usage==='existential'?{kind:'impersonal'}:{kind:c.frame.startsWith('question-subject:')?'interrogative':explicit?'explicit':'implicit',slot:s,gender:gender??c.gender??null},negative:!!neg,verb_form_id:f.form_id,tokens,lemma_ids,distinct_lemmas:lemma_ids.length,outside});
   }
   for(const subj of subjects){
    for(const neg of [null,...at(subj.end,'negation')]){
     for(const cl of clusters(subj.end+(neg?1:0)))for(const f of at(cl.end,'verb')){
-     if(f.mood!=='indicative')continue;
+     if(f.mood!==clause_mood)continue;
      const s=slot(f.person,f.number),wh=subj.start.wh;
      const agrees=a=>(!a.subject_slot||a.subject_slot===s)&&matchGender(a.gender,context.gender)&&(!context.subject_slot||context.subject_slot===s)&&(!context.verb_lemma_id||context.verb_lemma_id===f.lemma_id)&&(!context.tense||context.tense===f.tense)&&!(f.usage==='existential'&&(a.tokens.length||context.subject_slot||context.gender));
      if(!agrees(subj))continue;

@@ -84,3 +84,6 @@ See [constrained sentence engine](sentence.md) for bounded analysis and construc
 
 ## ROSE-ES-004 (DEV continuation)
 See [interrogatives, clitics and constituent order](sentence-004.md). The original grammar and morphology identities remain stable; the bounded sentence grammar is extended.
+
+## ROSE-ES-005 (DEV continuation)
+See [compound clauses and provisional semantics](clauses.md). The new compound layer preserves the default single-clause API; all lexical and form IDs remain unchanged.
