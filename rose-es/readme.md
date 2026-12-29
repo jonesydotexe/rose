@@ -90,3 +90,6 @@ See [compound clauses and provisional semantics](clauses.md). The new compound l
 
 ## ROSE-ES-006 (DEV continuation)
 See [semantic registry and six-order benchmark](semantics.md). Corpus-observed dependency counts are distinct from provisional semantic properties. Both U512 views and original morphology identities remain frozen.
+
+## ROSE-ES-007 (DEV continuation)
+See [bounded discourse resolution](discourse.md). Contextual links preserve surface lemma and morphology identities; confidence is heuristic and alternatives remain visible.
