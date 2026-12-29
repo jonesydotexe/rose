@@ -18,3 +18,6 @@ ROSE exports the pinned TSV plus read-only lexicon.mjs and morphology.mjs. Brows
 3. Offline, profile-scoped opt-in results; no raw responses retained; stale task or unavailable form remains unassessed, no fabricated score.
 4. Re-import previous English and Spanish backups without identity collision. Version migrations require explicit review.
 5. Physical mobile and independent language assessment are pending; no CELS code or live integration has been modified.
+
+## DEV 0.2 extension
+See [CELS conversation contract](cels-conversation-contract.md) for the additive conversation order and new morphology features. The original news snapshot contract remains valid.

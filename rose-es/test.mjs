@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {rank,STAGES,progression,tsv,gitBlob} from "./build.mjs";
 import {parseLexicon,lesson,checkAnswer} from "./lexicon.mjs";
@@ -27,18 +28,28 @@ assert.throws(()=>rank("1\ta"));
 assert.equal(gitBlob(Buffer.from("")),"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
 const get=l=>rows.find(r=>r.lemma===l);
 const all=rows.flatMap(forms);
-assert.equal(all.length,150);
-assert.equal(new Set(all.map(f=>f.form_id)).size,150);
+assert.equal(all.length,781);
+assert.equal(all.filter(f=>f.mood==="indicative"&&!f.usage&&["hablar","deber","vivir","ser","ir"].some(l=>get(l).id===f.lemma_id)).length,150);
+assert.equal(new Set(all.map(f=>f.form_id)).size,781);
+const original=all.filter(f=>f.mood==="indicative"&&!f.usage&&["hablar","deber","vivir","ser","ir"].some(l=>get(l).id===f.lemma_id));
+assert.equal(createHash("sha256").update(JSON.stringify(original)).digest("hex"),"865f8fbf3d2ce060c7473620974d1774a467b80d0751f105af43308f136ff5df");
 for(const f of all)assert.ok(rows.some(r=>r.id===f.lemma_id));
 assert.equal(forms(get("hablar")).find(f=>f.tense==="preterite"&&f.person===1&&f.number==="singular").surface,"hablé");
 assert.equal(forms(get("deber")).find(f=>f.tense==="conditional"&&f.person===1&&f.number==="singular").surface,"debería");
 assert.equal(forms(get("vivir")).find(f=>f.tense==="future"&&f.person===3&&f.number==="plural").surface,"vivirán");
 assert.deepEqual(new Set(analyse("fui",rows).map(f=>f.lemma_id)),new Set([get("ser").id,get("ir").id]));
 assert.equal(analyse("hablo",rows)[0].lemma_id,get("hablar").id);
-assert.equal(forms(get("tener")).length,0); // No guessed irregularities.
+assert.equal(forms(get("tener")).length,39);
+assert.equal(forms(get("hacer")).find(f=>f.verb_form==="participle").surface,"hecho");
+assert.equal(forms(get("tener")).find(f=>f.tense==="future"&&f.person===1&&f.number==="singular").surface,"tendré");
+assert.equal(forms(get("haber")).find(f=>f.usage==="existential").surface,"hay");
+assert.equal(forms(get("poner")).find(f=>f.verb_form==="participle").surface,"puesto");
+assert.equal(forms(get("dar")).find(f=>f.mood==="subjunctive"&&f.person===1&&f.number==="singular").surface,"dé");
+assert.equal(forms(get("poder")).find(f=>f.verb_form==="gerund").surface,"pudiendo");
+assert.equal(forms(get("morir")).length,0); // Never guess unsupported paradigms.
 assert.equal(lesson(rows,512).length,512); // Forms never count as words.
 assert.equal(checkAnswer(" E\u0301L ",["él"]),"independent");
 assert.equal(checkAnswer("el",["él"]),"failed");
 assert.equal(checkAnswer("el",["él"],{accentSensitive:false}),"assisted");
 assert.equal(checkAnswer("ano",["año"],{accentSensitive:false}),"failed");
-console.log("ROSE-ES: 512 lemma identities, ten ceilings, corpus fixture, 150 linked forms, ambiguity and accent checks passed");
+console.log("ROSE-ES: 512 lemma identities, ten ceilings, corpus fixture, 781 linked forms in baseline registry, ambiguity and accent checks passed");

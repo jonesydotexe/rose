@@ -75,3 +75,6 @@ Implemented sample: five explicit indicative tenses (present, preterite, imperfe
 - Verify historical naming and canonical Spanish datasets if supplied; no migration without reviewed crosswalk.
 - Complete benchmarked morphology and CELS adapter; no automatic adoption.
 - Preserve main, dev, draft workstreams and public Pages routes until explicit approval.
+
+## ROSE-ES-002 (DEV continuation)
+See [conversation progression](conversation.md) and [CELS conversation contract](cels-conversation-contract.md). The ROSE-ES-001 baseline and original form keys remain frozen; the separate 0.2 conversation view and expanded morphology are proposed additions.
