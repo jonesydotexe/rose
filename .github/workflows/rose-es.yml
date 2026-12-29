@@ -1,0 +1,18 @@
+name: ROSE ES validation
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'rose-es/**'
+      - '.github/workflows/rose-es.yml'
+permissions:
+  contents: read
+jobs:
+  spanish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node rose-es/test.mjs
