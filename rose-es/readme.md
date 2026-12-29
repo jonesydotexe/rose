@@ -87,3 +87,6 @@ See [interrogatives, clitics and constituent order](sentence-004.md). The origin
 
 ## ROSE-ES-005 (DEV continuation)
 See [compound clauses and provisional semantics](clauses.md). The new compound layer preserves the default single-clause API; all lexical and form IDs remain unchanged.
+
+## ROSE-ES-006 (DEV continuation)
+See [semantic registry and six-order benchmark](semantics.md). Corpus-observed dependency counts are distinct from provisional semantic properties. Both U512 views and original morphology identities remain frozen.

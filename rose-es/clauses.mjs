@@ -2,13 +2,10 @@
 import {createSentenceEngine} from './sentence.mjs';
 import {STAGES} from './stages.mjs';
 import {forms} from './morphology.mjs';
+import {createSemanticRegistry} from './semantics.mjs';
 
 const coordinators={y:'additive',o:'alternative',pero:'contrast',ni:'negative-additive'};
 const adjuncts={porque:'cause',aunque:'concession',cuando:'time',mientras:'simultaneity',si:'condition'};
-const human=new Set(['niño','amigo','médico','trabajador','hombre','mujer','persona','padre','madre']);
-const inanimate=new Set(['casa','libro','día','dinero','comida','carne','pan','escuela','ciudad','mano','vino']);
-const nonfood=new Set(['casa','libro','día','dinero','escuela','ciudad','mano']);
-const agentive=new Set(['comprar','trabajar','comer','hablar','decir','preguntar','dar','querer','saber','ver','hacer','ir','venir','salir','vivir','poner','llevar']);
 const uniq=a=>[...new Set(a)];
 const range=(a,b)=>Array.from({length:b-a},(_,i)=>a+i);
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -16,17 +13,14 @@ const all=r=>[...(r.analyses??[]),...(r.outside_analyses??[])];
 const MAX_ANALYSES=256;
 export function createClauseEngine(snapshot){
  const core=createSentenceEngine(snapshot);
+ const semantics=createSemanticRegistry(snapshot);
  const registry=[...snapshot.baseline,...snapshot.extensions];
  const byId=new Map(registry.map(r=>[r.id,r])),byLemma=new Map(registry.map(r=>[r.lemma,r]));
  const formMap=new Map(registry.flatMap(forms).map(f=>[f.form_id,f]));
  const views={news:new Map(snapshot.baseline.map(r=>[r.id,r.stage])),conversation:new Map(snapshot.conversation.map(r=>[r.id,r.conversation_stage]))};
  function assess(a,label){
-  const findings=[],f=formMap.get(a.verb_form_id),verb=byId.get(f?.lemma_id)?.lemma;
-  const subj=byId.get(a.subject_lemma_id)?.lemma,obj=byId.get(a.object_lemma_id)?.lemma;
-  const add=(code,role,id)=>findings.push({code,clause:label,role,lemma_id:id,verb_lemma_id:f.lemma_id,provisional:true});
-  if(agentive.has(verb)&&inanimate.has(subj))add('inanimate-agent','subject',a.subject_lemma_id);
-  if(verb==='comer'&&(nonfood.has(obj)||human.has(obj)))add('nonfood-object','object',a.object_lemma_id);
-  return findings;
+  const f=formMap.get(a.verb_form_id);
+  return semantics.assess(a,f?.lemma_id,label);
  }
  function analyze(text,{view='conversation',ceiling=512,semantic='rank',context={},dependent_context={}}={}){
   if(!Object.hasOwn(views,view)||!STAGES.includes(ceiling)||!['off','rank','strict'].includes(semantic))throw Error('invalid complex clause options');
@@ -125,7 +119,7 @@ export function createClauseEngine(snapshot){
         const antecedent=a.visible.filter(t=>indices.includes(t.token_index));
         const noun=antecedent.find(t=>t.role==='noun');
         if(!noun||antecedent[0]?.role!=='determiner')continue;
-        if(personal&&(!human.has(noun.lemma)||noun.number!==(words[i+1]==='quienes'?'pl':'sg')))continue;
+        if(personal&&(semantics.byId.get(noun.lemma_id)?.entity_class.value!=='human'||noun.number!==(words[i+1]==='quienes'?'pl':'sg')))continue;
         const rel=range(relStart,end);
         for(const role of personal?['object']:['subject','object']){
          const sequence=role==='subject'?[...indices,...rel]:[...rel,...indices];
