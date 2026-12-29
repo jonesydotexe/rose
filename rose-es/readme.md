@@ -78,3 +78,6 @@ Implemented sample: five explicit indicative tenses (present, preterite, imperfe
 
 ## ROSE-ES-002 (DEV continuation)
 See [conversation progression](conversation.md) and [CELS conversation contract](cels-conversation-contract.md). The ROSE-ES-001 baseline and original form keys remain frozen; the separate 0.2 conversation view and expanded morphology are proposed additions.
+
+## ROSE-ES-003 (DEV continuation)
+See [constrained sentence engine](sentence.md) for bounded analysis and construction using unchanged lexical and morphology IDs.

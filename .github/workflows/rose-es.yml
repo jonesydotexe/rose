@@ -17,3 +17,4 @@ jobs:
           persist-credentials: false
       - run: node rose-es/test.mjs
       - run: node rose-es/test-conversation.mjs
+      - run: node rose-es/test-sentence.mjs
