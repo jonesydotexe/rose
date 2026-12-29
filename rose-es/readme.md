@@ -93,3 +93,6 @@ See [semantic registry and six-order benchmark](semantics.md). Corpus-observed d
 
 ## ROSE-ES-007 (DEV continuation)
 See [bounded discourse resolution](discourse.md). Contextual links preserve surface lemma and morphology identities; confidence is heuristic and alternatives remain visible.
+
+## ROSE-ES-008 (DEV continuation)
+See [constrained dialogue](dialogue.md) and [CELS dialogue assessment contract](cels-dialogue-contract.md). Speaker switching, licensed response fragments and compound reference links are additive; reconstructed words never affect lemma counts.

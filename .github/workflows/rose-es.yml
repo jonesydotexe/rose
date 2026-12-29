@@ -22,3 +22,4 @@ jobs:
       - run: node rose-es/test-clauses.mjs
       - run: node rose-es/test-semantics.mjs
       - run: node rose-es/test-discourse.mjs
+      - run: node rose-es/test-dialogue.mjs
