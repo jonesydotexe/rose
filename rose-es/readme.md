@@ -81,3 +81,6 @@ See [conversation progression](conversation.md) and [CELS conversation contract]
 
 ## ROSE-ES-003 (DEV continuation)
 See [constrained sentence engine](sentence.md) for bounded analysis and construction using unchanged lexical and morphology IDs.
+
+## ROSE-ES-004 (DEV continuation)
+See [interrogatives, clitics and constituent order](sentence-004.md). The original grammar and morphology identities remain stable; the bounded sentence grammar is extended.

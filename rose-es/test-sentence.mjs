@@ -34,7 +34,7 @@ const cases=[
  ['Voy a médica','rejected',512],['No tengo dinero','accepted',256],
  ['Comía','ambiguous',128],['Fui','ambiguous',32],['Él es grande.','accepted',128],
  ['E\u0301l es grande','accepted',128],['El es grande','rejected',512],
- ['¿Comes?','unsupported',512],['Canto','unsupported',512],['','unsupported',512],
+ ['¿Comes?','accepted',512],['Canto','unsupported',512],['','unsupported',512],
  ['x'.repeat(241),'unsupported',512],['yo '.repeat(13)+'como','unsupported',512]
 ];
 for(const [text,status,ceiling] of cases){

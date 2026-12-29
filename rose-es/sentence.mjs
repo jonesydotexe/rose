@@ -34,6 +34,11 @@ const prep=new Set(['a','en','de','con','para']);
 const intransitive=new Set(['ir','venir','salir','vivir','trabajar','hablar','comer']);
 const transitive=new Set(['tener','hacer','decir','poner','ver','saber','querer','dar','llevar','comprar','preguntar','comer']);
 const modal=new Set(['poder','deber','querer']);
+const dativeVerbs=new Set(['dar','decir','hacer','poner','llevar','comprar','preguntar']);
+const reflexiveVerbs=new Set(['ver','poner','llevar','hacer','comprar','dar']);
+const barePronominal=new Set(['ir','venir']);
+const cliticReadings=['direct','dative','reflexive','pronominal'];
+const locationVerbs=new Set(['ir','venir','salir','vivir','trabajar','estar']);
 const normalize=s=>s.normalize('NFC').toLowerCase();
 const unique=a=>[...new Set(a)];
 const slot=(person,number)=>String(person)+(number==='singular'?'sg':'pl');
@@ -61,22 +66,45 @@ export function createSentenceEngine({baseline,extensions,conversation}){
  for(const lemma of adverbs)add(lemma,lemma,'adverb');
  for(const lemma of prep)add(lemma,lemma,'preposition');
  add('no','no','negation');
+ // Corpus-backed personal-pronoun lemma mapping; os is a curated es-ES variant.
+ for(const [lemma,variants] of [
+  ['yo',[['me','1sg'],['nos','1pl']]],['tú',[['te','2sg'],['os','2pl']]]
+ ])for(const [surface,recipient_slot] of variants)add(lemma,surface,'clitic',{recipient_slot,case_options:['direct','dative','reflexive']});
+ for(const [surface,gender,number] of [['lo','m','sg'],['la','f','sg'],['los','m','pl'],['las','f','pl']])
+  add('él',surface,'clitic',{gender,number,case_options:['direct']});
+ for(const [surface,number] of [['le','sg'],['les','pl']])add('él',surface,'clitic',{number,case_options:['dative']});
+ add('él','se','clitic',{case_options:['reflexive','pronominal','dative-substitute']});
+ for(const [lemma,kind] of [['qué','object'],['quién','person'],['dónde','location'],['cuándo','time'],['cómo','manner'],['cuál','choice']])add(lemma,lemma,'interrogative',{question_role:kind});
+ add('quién','quiénes','interrogative',{question_role:'person',number:'pl'});
+ add('cuál','cuáles','interrogative',{question_role:'choice',number:'pl'});
+ add('por','por','question-preposition');
  for(const root of registry)for(const f of forms(root))add(root.lemma,f.surface,'verb',f);
+ // Selected single enclitics on an existing infinitive; no gerund accent synthesis.
+ const infs=[...index.values()].flat().filter(t=>t.role==='verb'&&t.verb_form==='infinitive');
+ const cliticSurfaces=[...index.values()].flat().filter(t=>t.role==='clitic');
+ for(const v of infs)for(const c of cliticSurfaces){
+  const fused=v.surface+c.surface;
+  add(v.lemma,fused,'attached',{verb:v,clitic:c});
+ }
  function analyze(text,{view='conversation',ceiling=512,context={}}={}){
   if(!Object.hasOwn(maps,view)||!STAGES.includes(ceiling))throw Error('invalid view or ceiling');
-  if(!context||typeof context!=='object'||Array.isArray(context)||Object.keys(context).some(k=>!['subject_slot','gender','verb_lemma_id','tense'].includes(k))||
+  if(!context||typeof context!=='object'||Array.isArray(context)||Object.keys(context).some(k=>!['subject_slot','gender','verb_lemma_id','tense','clitic_reading','subject_lemma_id','word_order'].includes(k))||
+   (context.subject_lemma_id!=null&&!ids.has(context.subject_lemma_id))||(context.word_order!=null&&!['SVO','SOV','VSO','VOS','OVS','OSV','SV','VS','VO','OV','V'].includes(context.word_order))||
+   (context.clitic_reading!=null&&!cliticReadings.includes(context.clitic_reading))||
    (context.subject_slot!=null&&!slots.includes(context.subject_slot))||(context.gender!=null&&!['m','f'].includes(context.gender))||
    (context.verb_lemma_id!=null&&!ids.has(context.verb_lemma_id))||
    (context.tense!=null&&!['present','preterite','imperfect','future','conditional'].includes(context.tense)))throw Error('invalid context');
   if(typeof text!=='string')throw Error('text required');
   const base={schema:'rose-es/sentence/1',view,ceiling,analyses:[]};
   if(text.length>240)return {...base,status:'unsupported',reason:'input too long'};
-  const clean=normalize(text.trim()).replace(/\.$/,'');
-  if(!/^[a-záéíóúüñ]+(?:\s+[a-záéíóúüñ]+)*$/u.test(clean))return {...base,status:'unsupported',reason:'plain declarative clause required'};
+  const normalized=normalize(text.trim());
+  const question=normalized.startsWith('¿')&&normalized.endsWith('?');
+  const clean=question?normalized.slice(1,-1).trim():normalized.replace(/\.$/,'');
+  if(!/^[a-záéíóúüñ]+(?:\s+[a-záéíóúüñ]+)*$/u.test(clean))return {...base,status:'unsupported',reason:'plain clause or paired question marks required'};
   const words=clean.split(/\s+/);
   if(words.length>12)return {...base,status:'unsupported',reason:'maximum 12 tokens'};
   const candidates=words.map(w=>index.get(w)||[]);
-  const diagnostics=words.map((surface,i)=>({surface,candidates:unique(candidates[i].map(x=>x.lemma_id)),known_lemma_id:roots.get(surface)?.id??null}));
+  const diagnostics=words.map((surface,i)=>({surface,candidates:unique(candidates[i].flatMap(x=>x.role==='attached'?[x.lemma_id,x.clitic.lemma_id]:[x.lemma_id])),known_lemma_id:roots.get(surface)?.id??null}));
   if(candidates.some(a=>!a.length))return {...base,status:'unsupported',reason:'unmodelled token or form',tokens:diagnostics};
   const at=(i,role)=> (candidates[i]||[]).filter(x=>x.role===role).map(x=>({...x,token_index:i}));
   // Return all agreeing noun phrase parses, with a tightly bounded length.
@@ -95,8 +123,22 @@ export function createSentenceEngine({baseline,extensions,conversation}){
    }
    return out;
   }
-  const starts=[null,...at(0,'adverb').filter(a=>!place.has(a.lemma))];
-  const subjects=starts.flatMap(prefix=>{const i=prefix?1:0;return [{end:i,tokens:[],gender:null,subject_slot:null},...np(i,'subject')].map(s=>({...s,prefix}));});
+  const blank=i=>({end:i,tokens:[],gender:null,subject_slot:null});
+  const whs=question?[null,...at(0,'interrogative').map(t=>({kind:t.question_role,tokens:[t],end:1})),
+   ...at(0,'question-preposition').flatMap(p=>at(1,'interrogative').filter(t=>t.lemma==='qué').map(t=>({kind:'reason',tokens:[p,t],end:2}))),
+   ...at(0,'preposition').filter(p=>p.lemma==='a').flatMap(p=>at(1,'interrogative').filter(t=>t.lemma==='quién').map(t=>({kind:'person-object',tokens:[p,t],end:2})))] : [null];
+  const starts=whs.flatMap(wh=>{const i=wh?.end??0;return [{wh,end:i,prefix:null},...(!wh?at(i,'adverb').filter(a=>!place.has(a.lemma)).map(prefix=>({wh,end:i+1,prefix})):[])];});
+  const definiteTopic=i=>np(i,'object').filter(x=>x.tokens[0]?.lemma==='el'&&x.tokens[0]?.role==='determiner');
+  const subjects=starts.flatMap(start=>{
+   const i=start.end, subjectList=[blank(i),...np(i,'subject')];
+   const out=subjectList.map(subj=>({...subj,start,topic:null}));
+   if(!start.wh){
+    // Marked fronted direct objects require a matching resumptive accusative clitic.
+    for(const t of definiteTopic(i))for(const subj of [blank(t.end),...np(t.end,'subject')])out.push({...subj,start,topic:t});
+    for(const subj of np(i,'subject'))for(const t of definiteTopic(subj.end))out.push({...subj,end:t.end,start,topic:t});
+   }
+   return out;
+  });
   const analyses=[];
   function tail(f,subject,i){
    const out=[];
@@ -132,26 +174,143 @@ export function createSentenceEngine({baseline,extensions,conversation}){
    }
    return out;
   }
+  // A clitic is a token with an independent grammatical function, not a verb form.
+  function clusters(i){
+   const out=[{end:i,tokens:[]}];
+   for(const a of at(i,'clitic')){
+    out.push({end:i+1,tokens:[a]});
+    for(const b of at(i+1,'clitic'))out.push({end:i+2,tokens:[a,b]});
+   }
+   return out;
+  }
+  function cliticOptions(f,cl,s){
+   const lemma=f.lemma, ts=cl.tokens;
+   if(!ts.length)return [{tokens:[],direct:false,pronominal:false}];
+   if(f.usage==='existential')return [];
+   const match=t=>t.surface==='se'?s.startsWith('3'):t.recipient_slot===s;
+   if(ts.length===2){
+    const [a,b]=ts;
+    if(!b.case_options.includes('direct')||b.lemma!=='él'||!['lo','la','los','las'].includes(b.surface)||!dativeVerbs.has(lemma))return [];
+    const opts=[];
+    if(a.surface==='se'||(a.recipient_slot&&!match(a)))opts.push('dative');
+    if(match(a)&&reflexiveVerbs.has(lemma))opts.push('reflexive');
+    return opts.map(reading=>({tokens:[{...a,clitic_reading:reading,clitic_case:'dative',...(a.surface==='se'&&reading==='dative'?{recipient_number:null}: {})},{...b,clitic_reading:'direct',clitic_case:'accusative'}],direct:true,pronominal:false}));
+   }
+   const [a]=ts,opts=[];
+   if(a.case_options.includes('direct')&&transitive.has(lemma)&&(!a.recipient_slot||!match(a)))opts.push('direct');
+   if(a.case_options.includes('dative')&&dativeVerbs.has(lemma)&&(!a.recipient_slot||!match(a)))opts.push('dative');
+   if(match(a)&&reflexiveVerbs.has(lemma))opts.push('reflexive');
+   if(match(a)&&barePronominal.has(lemma))opts.push('pronominal');
+   const result=opts.map(reading=>({tokens:[{...a,clitic_reading:reading,clitic_case:reading==='dative'?'dative':reading==='pronominal'?null:'accusative'}],direct:reading==='direct'||reading==='reflexive',pronominal:reading==='pronominal'}));
+   if(match(a)&&dativeVerbs.has(lemma))result.push({tokens:[{...a,clitic_reading:'reflexive',clitic_case:'dative'}],direct:false,pronominal:false});
+   return result;
+  }
+  function cliticTail(f,subject,i,cl,s,wh,topic){
+   const out=[];
+   const record=(end,tokens,frame,gender=null)=>out.push({end,tokens,frame,gender,clitics:[]});
+   if(!cl.tokens.length){
+    if(modal.has(f.lemma))for(const a of at(i,'attached')){
+     const v={...a.verb,token_index:i,segment_index:0,orthographic_surface:a.surface};
+     const c={...a.clitic,token_index:i,segment_index:1,orthographic_surface:a.surface};
+     for(const reading of cliticOptions(v,{tokens:[c]},s)){
+      if(context.clitic_reading&&!reading.tokens.some(t=>t.clitic_reading===context.clitic_reading))continue;
+      const direct=reading.tokens.find(t=>t.clitic_reading==='direct');
+      if(topic&&(!direct||direct.gender!==topic.gender||direct.number!==topic.number))continue;
+      if(wh&&!['time','manner','reason'].includes(wh.kind))continue;
+      const push=(end,tokens,frame)=>out.push({end,tokens:[v,...tokens],frame:'modal-enclitic:'+frame,gender:null,clitics:reading.tokens});
+      if(reading.direct||reading.pronominal)push(i+1,[],reading.pronominal?'pronominal':reading.tokens.some(t=>t.clitic_reading==='reflexive')?'reflexive':'clitic-object');
+      else for(const x of np(i+1,'object'))push(x.end,x.tokens,'clitic-dative');
+     }
+    }
+    if(topic)return out;
+    if(!wh||['time','manner','reason'].includes(wh.kind))return [...out,...tail(f,subject,i).map(c=>({...c,clitics:[]}))];
+    if(f.usage==='existential'&&wh.kind==='object')record(i,[],'question-existential');
+    else if(!f.usage){
+     if(wh.kind==='object'||wh.kind==='choice'){
+      if(transitive.has(f.lemma))record(i,[],'question-object');
+      if(f.lemma==='ser'&&(wh.kind!=='choice'||num(s)===(wh.tokens[0].number??'sg')))record(i,[],'question-predicate');
+     }
+     if(wh.kind==='location'&&locationVerbs.has(f.lemma))record(i,[],'question-location');
+     if(wh.kind==='person-object'){
+      if(['ver','querer','llevar'].includes(f.lemma))record(i,[],'question-object-person');
+      if(dativeVerbs.has(f.lemma))for(const x of np(i,'object'))record(x.end,x.tokens,'question-person-dative');
+     }
+     if(wh.kind==='person'){
+      if(f.lemma==='ser'&&num(s)===(wh.tokens[0].number??'sg'))record(i,[],'question-predicate');
+      // quién/ quiénes as interrogative subject, not an inferred object.
+      if(!subject.tokens.length&&s===(wh.tokens[0].number==='pl'?'3pl':'3sg'))
+       for(const c of tail(f,subject,i))if(c.frame!=='elliptical-copula')record(c.end,c.tokens,'question-subject:'+c.frame,c.gender);
+     }
+    }
+    return out;
+   }
+   // Clitic climbing onto a modal/estar is restricted to one following nonfinite verb.
+   // No clitic attaches to a participle. Preserve the existing main/embedded form IDs.
+   const v=at(i,'verb').filter(t=>(modal.has(f.lemma)&&t.verb_form==='infinitive')||(f.lemma==='estar'&&t.verb_form==='gerund')||(f.lemma==='haber'&&t.verb_form==='participle'));
+   const targets=[{verb:f,end:i,lead:[],frame:null},...v.map(verb=>({verb,end:i+1,lead:[verb],frame:modal.has(f.lemma)?'modal-infinitive':f.lemma==='haber'?'perfect':'progressive'}))];
+   for(const target of targets)for(const reading of cliticOptions(target.verb,cl,s)){
+    if(context.clitic_reading&&!reading.tokens.some(t=>t.clitic_reading===context.clitic_reading))continue;
+    const direct=reading.tokens.find(t=>t.clitic_reading==='direct');
+    if(topic&&(!direct||direct.gender!==topic.gender||direct.number!==topic.number))continue;
+    if(wh&&!['time','manner','reason'].includes(wh.kind)&&!(['object','person-object'].includes(wh.kind)&&!reading.direct&&!reading.pronominal))continue;
+    const push=(end,tokens,frame)=>out.push({end,tokens:[...target.lead,...tokens],frame:(target.frame?target.frame+':':'')+frame,gender:null,clitics:reading.tokens});
+    if(reading.direct||reading.pronominal)push(target.end,[],reading.pronominal?'pronominal':reading.tokens.some(t=>t.clitic_reading==='reflexive')?'reflexive':'clitic-object');
+    else if(wh?.kind==='object')push(target.end,[],'question-object-dative');
+    else if(wh?.kind==='person-object'){
+     const p=reading.tokens[0];if(p?.clitic_reading==='dative'&&p.lemma==='él'&&p.number===(wh.tokens[1].number??'sg'))for(const x of np(target.end,'object'))push(x.end,x.tokens,'question-person-dative');
+    }
+    else for(const x of np(target.end,'object'))push(x.end,x.tokens,'clitic-dative');
+   }
+   return out;
+  }
+  function emit(subj,neg,f,c,adjunct,post=null){
+   const pre=subj.start, wh=pre.wh, topic=subj.topic, actual=post??subj;
+   const s=slot(f.person,f.number),gender=actual.gender??context.gender??null;
+   const explicit=actual.tokens.length>0;
+   if(c.frame.startsWith('question-subject:')&&explicit)return;
+   const tokens=[...(wh?.tokens??[]),...(pre.prefix?[pre.prefix]:[]),...subj.tokens,...(topic?.tokens??[]),...(neg?[neg]:[]),...c.clitics,f,...c.tokens,...(post?.tokens??[]),...(adjunct?[adjunct]:[])].sort((a,b)=>a.token_index-b.token_index||(a.segment_index??0)-(b.segment_index??0));
+   // An attached infinitive is two grammatical segments of one orthographic token.
+   for(let i=0;i<words.length;i++){
+    const group=tokens.filter(t=>t.token_index===i);
+    if(group.length===1){if(group[0].surface!==words[i]||group[0].segment_index!=null)return;}
+    else if(group.length===2){if(group[0].segment_index!==0||group[1].segment_index!==1||group[0].surface+group[1].surface!==words[i]||group.some(t=>t.orthographic_surface!==words[i]))return;}
+    else return;
+   }
+   if(tokens.some(t=>t.token_index<0||t.token_index>=words.length))return;
+   if(context.clitic_reading&&!c.clitics.some(t=>t.clitic_reading===context.clitic_reading))return;
+   const lemma_ids=unique(tokens.map(t=>t.lemma_id)),stageMap=maps[view];
+   const outside=lemma_ids.filter(id=>!stageMap.has(id)||stageMap.get(id)>ceiling).map(id=>({lemma_id:id,required_stage:stageMap.get(id)??null}));
+   const subjectTokens=c.frame.startsWith('question-subject:')?wh.tokens:actual.tokens;
+   const objectTokens=topic?.tokens??(c.frame.startsWith('question-object')?wh.tokens:c.frame==='transitive'||c.frame==='clitic-dative'?c.tokens:[]);
+   const subject_lemma_id=subjectTokens.find(t=>['noun','pronoun','interrogative'].includes(t.role))?.lemma_id??null;
+   if(context.subject_lemma_id&&context.subject_lemma_id!==subject_lemma_id)return;
+   const order=[...(subjectTokens.length?[['S',subjectTokens[0].token_index]]:[]),['V',f.token_index],...(objectTokens.length?[['O',objectTokens[0].token_index]]:[])].sort((a,b)=>a[1]-b[1]).map(x=>x[0]).join('');
+   if(context.word_order&&context.word_order!==order)return;
+   analyses.push({frame:c.frame,subject_lemma_id,clause_type:question?'interrogative':'declarative',question_role:wh?.kind??(question?'polar':null),word_order:order,subject:f.usage==='existential'?{kind:'impersonal'}:{kind:c.frame.startsWith('question-subject:')?'interrogative':explicit?'explicit':'implicit',slot:s,gender:gender??c.gender??null},negative:!!neg,verb_form_id:f.form_id,tokens,lemma_ids,distinct_lemmas:lemma_ids.length,outside});
+  }
   for(const subj of subjects){
    for(const neg of [null,...at(subj.end,'negation')]){
-    const vi=subj.end+(neg?1:0);
-    for(const f of at(vi,'verb')){
+    for(const cl of clusters(subj.end+(neg?1:0)))for(const f of at(cl.end,'verb')){
      if(f.mood!=='indicative')continue;
-     const s=slot(f.person,f.number);
-     if(subj.subject_slot&&subj.subject_slot!==s)continue;
-     if(f.usage==='existential'&&(subj.tokens.length||context.subject_slot||context.gender))continue;
-     let gender=subj.gender??context.gender??null;
-     if(!matchGender(subj.gender,context.gender))continue;
-     if(context.subject_slot&&context.subject_slot!==s||context.verb_lemma_id&&context.verb_lemma_id!==f.lemma_id||context.tense&&context.tense!==f.tense)continue;
-     for(const c of tail(f,{...subj,gender},vi+1)){
-      for(const adjunct of [null,...at(c.end,'adverb').filter(a=>!place.has(a.lemma))]){
-       if(c.end+(adjunct?1:0)!==words.length||(subj.prefix&&adjunct))continue;
-       const tokens=[...(subj.prefix?[subj.prefix]:[]),...subj.tokens,...(neg?[neg]:[]),f,...c.tokens,...(adjunct?[adjunct]:[])];
-       const lemma_ids=unique(tokens.map(t=>t.lemma_id)),stageMap=maps[view];
-       const outside=lemma_ids.filter(id=>!stageMap.has(id)||stageMap.get(id)>ceiling).map(id=>({lemma_id:id,required_stage:stageMap.get(id)??null}));
-       analyses.push({frame:c.frame,subject:f.usage==='existential'?{kind:'impersonal'}:{kind:subj.tokens.length?'explicit':'implicit',slot:s,gender:gender??c.gender??null},negative:!!neg,verb_form_id:f.form_id,tokens,lemma_ids,distinct_lemmas:lemma_ids.length,outside});
+     const s=slot(f.person,f.number),wh=subj.start.wh;
+     const agrees=a=>(!a.subject_slot||a.subject_slot===s)&&matchGender(a.gender,context.gender)&&(!context.subject_slot||context.subject_slot===s)&&(!context.verb_lemma_id||context.verb_lemma_id===f.lemma_id)&&(!context.tense||context.tense===f.tense)&&!(f.usage==='existential'&&(a.tokens.length||context.subject_slot||context.gender));
+     if(!agrees(subj))continue;
+     const finish=(c,post=null)=>{
+      const end=post&&post.end>c.end?post.end:c.end;
+      for(const adjunct of [null,...at(end,'adverb').filter(a=>!place.has(a.lemma))]){
+       if(end+(adjunct?1:0)!==words.length||(subj.start.prefix&&adjunct))continue;
+       emit(subj,neg,f,c,adjunct,post);
       }
+     };
+     const withGender=a=>({...a,gender:a.gender??context.gender??null});
+     for(const c of cliticTail(f,withGender(subj),cl.end+1,cl,s,wh,subj.topic)){
+      finish(c);
+      if(!subj.tokens.length&&!f.usage&&!c.frame.startsWith('copula')&&!c.frame.startsWith('elliptical')&&!c.frame.startsWith('question-subject:'))
+       for(const post of np(c.end,'subject'))if(agrees(post))finish(c,post);
      }
+     // VSO / VS: subject intervenes after finite verb, before its complement.
+     if(!subj.tokens.length&&!f.usage&&!['ser','estar'].includes(f.lemma))
+      for(const post of np(cl.end+1,'subject'))if(agrees(post))for(const c of cliticTail(f,withGender(post),post.end,cl,s,wh,subj.topic))finish(c,post);
     }
    }
   }
@@ -163,11 +322,12 @@ export function createSentenceEngine({baseline,extensions,conversation}){
  }
  // Construction uses an existing finite indicative form ID and then the same parser.
  // No surface guessing or automatic repair is permitted.
- function construct({verb_form_id,subject='',complement='',negative=false}={},options={}){
-  if(typeof subject!=='string'||typeof complement!=='string'||typeof negative!=='boolean'||subject.length+complement.length>220)throw Error('invalid construction');
+ function construct({verb_form_id,subject='',complement='',negative=false,clitics=[],question=false}={},options={}){
+  if(typeof subject!=='string'||typeof complement!=='string'||typeof negative!=='boolean'||typeof question!=='boolean'||!Array.isArray(clitics)||clitics.length>2||clitics.some(c=>typeof c!=='string'||!['me','te','nos','os','se','lo','la','los','las','le','les'].includes(c))||subject.length+complement.length>220)throw Error('invalid construction');
   const f=registry.flatMap(forms).find(f=>f.form_id===verb_form_id);
   if(!f||f.mood!=='indicative')throw Error('unsupported finite form ID');
-  const text=[subject.trim(),negative?'no':'',f.surface,complement.trim()].filter(Boolean).join(' ');
+  const body=[subject.trim(),negative?'no':'',...clitics,f.surface,complement.trim()].filter(Boolean).join(' ');
+  const text=question?'¿'+body+'?':body;
   const result=analyze(text,options);
   const selected=result.analyses.filter(a=>a.verb_form_id===verb_form_id);
   // A homographic verb cannot make an incompatible requested form pass.
